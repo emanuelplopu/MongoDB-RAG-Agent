@@ -1,0 +1,527 @@
+{
+  "category": "legacy_text_media",
+  "description": "DOS-era text systems, custom extensions, saved web pages, plain text in several encodings, empty files and media.",
+  "cases": [
+    {
+      "id": "dos_text_cp437_pcl",
+      "title": "Files of a DOS word processor",
+      "defect": "Text whose non-ASCII letters are cp437 bytes between 0xE1 markers ('f\\xe1\\x81\\xe1r' = 'für'), with HP PCL printer escapes and formatting bytes, under the extensions .as, .ds, .eb, .3 and .dss.",
+      "history": "Not read at all until 2026-10-23; the decoder was derived from the files of the archive folders.",
+      "sources": [
+        "docs/26 follow-up 2026-10-23",
+        "docs/27 §3.1"
+      ],
+      "frequency": "about 2,200",
+      "fabricator": "legacy_text",
+      "params": {
+        "format": "dos",
+        "extensions": [
+          ".as",
+          ".ds",
+          ".eb",
+          ".3",
+          ".dss"
+        ]
+      },
+      "placement": "archiv",
+      "expect": {
+        "main": {
+          "outcome": [
+            "indexed"
+          ],
+          "forbid_text": [
+            "\u001b",
+            "áá"
+          ]
+        }
+      }
+    },
+    {
+      "id": "dss_olympus_audio",
+      "title": "Olympus dictation under the .dss extension",
+      "defect": "A file starting with the bytes 02 'dss': dictation audio, sharing its extension with the DOS text format.",
+      "history": "Recognised by its magic and not transcribed.",
+      "sources": [
+        "docs/26 follow-up 2026-10-23"
+      ],
+      "frequency": "part of 121 .dss files",
+      "fabricator": "legacy_text",
+      "params": {
+        "format": "dss_audio"
+      },
+      "placement": "archiv",
+      "expect": {
+        "main": {
+          "outcome": [
+            "no_chunks",
+            "empty_file",
+            "media_deferred"
+          ],
+          "note": "Never stored as text, never an error."
+        }
+      }
+    },
+    {
+      "id": "wvb_text",
+      "title": "Practice-software pleading file (.wvb) in cp1252",
+      "defect": "cp1252 text with CR LF line ends under the .wvb extension.",
+      "sources": [
+        "docs/26 follow-up 2026-10-23"
+      ],
+      "frequency": "90",
+      "fabricator": "legacy_text",
+      "params": {
+        "format": "wvb_text"
+      },
+      "placement": "akten:schriftsatz",
+      "expect": {
+        "main": {
+          "outcome": [
+            "indexed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "wvb_rtf",
+      "title": ".wvb that is RTF",
+      "defect": "RTF content under the .wvb extension.",
+      "sources": [
+        "docs/26 follow-up 2026-10-23"
+      ],
+      "fabricator": "legacy_text",
+      "params": {
+        "format": "wvb_rtf"
+      },
+      "placement": "akten:schriftsatz",
+      "expect": {
+        "main": {
+          "outcome": [
+            "indexed"
+          ],
+          "forbid_text": [
+            "\\rtf1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "mtt_gzip_html",
+      "title": "gzip-packed template (.mtt)",
+      "defect": "An HTML page in ISO-8859-1, gzip-compressed, under the .mtt extension.",
+      "sources": [
+        "docs/26 follow-up 2026-10-23"
+      ],
+      "frequency": "331",
+      "fabricator": "legacy_text",
+      "params": {
+        "format": "mtt",
+        "kind": "vollmacht"
+      },
+      "placement": "vorlagen",
+      "expect": {
+        "main": {
+          "outcome": [
+            "indexed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "legacy_text_mac_roman",
+      "title": "Text file in Mac Roman",
+      "defect": "A text file from a classic Mac: ä = 0x8A, ö = 0x9A, ü = 0x9F, ß = 0xA7, CR line ends.",
+      "history": "Read as cp1252: 'inlŠndischer', 'fŸr'.",
+      "sources": [
+        "prompt-test F39"
+      ],
+      "frequency": "2 cited",
+      "fabricator": "legacy_text",
+      "params": {
+        "format": "mac_roman",
+        "kind": "mahnschreiben"
+      },
+      "placement": "archiv",
+      "expect": {
+        "main": {
+          "outcome": [
+            "indexed"
+          ],
+          "note": "Two of the four probes are words with umlauts."
+        }
+      },
+      "known_gaps": [
+        {
+          "role": "main",
+          "outcome": [
+            "indexed"
+          ],
+          "min_probe_recall": 0.5,
+          "fixed_by": "open (F39)"
+        }
+      ]
+    },
+    {
+      "id": "mht_archive",
+      "title": "MHTML web archive (.mht)",
+      "defect": "A multipart/related archive with an HTML part in ISO-8859-1 (quoted-printable) and an image part.",
+      "sources": [
+        "docs/26 follow-up 2026-10-23"
+      ],
+      "frequency": "285",
+      "fabricator": "web_page",
+      "params": {
+        "kind": "mht"
+      },
+      "placement": "akten:beweis",
+      "expect": {
+        "main": {
+          "outcome": [
+            "indexed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "html_latin1_page",
+      "title": "Saved web page in ISO-8859-1",
+      "defect": "An .htm file whose bytes are Latin-1 with a charset declaration.",
+      "history": "63 .htm documents were stored with replacement characters.",
+      "sources": [
+        "prompt-test F6",
+        "docs/26"
+      ],
+      "fabricator": "web_page",
+      "params": {
+        "kind": "latin1"
+      },
+      "placement": "akten:beweis",
+      "expect": {
+        "main": {
+          "outcome": [
+            "indexed"
+          ],
+          "forbid_text": [
+            "�"
+          ]
+        }
+      }
+    },
+    {
+      "id": "html_frameset_or_empty",
+      "title": "Frameset page without text of its own",
+      "defect": "An index.htm that only names two frames.",
+      "history": "'No chunks created', recorded as no_chunks. 186 empty HTML fragments.",
+      "sources": [
+        "prompt-test F9",
+        "docs/27 §4.3",
+        "PR #45"
+      ],
+      "frequency": "186",
+      "fabricator": "web_page",
+      "params": {
+        "kind": "frameset"
+      },
+      "placement": "literatur",
+      "expect": {
+        "main": {
+          "outcome": [
+            "empty_file"
+          ]
+        }
+      },
+      "known_gaps": [
+        {
+          "role": "main",
+          "outcome": [
+            "no_chunks",
+            "indexed"
+          ],
+          "min_probe_recall": 0.0,
+          "fixed_by": "PR #45"
+        }
+      ]
+    },
+    {
+      "id": "htm_obfuscated_binary",
+      "title": ".htm that is not HTML",
+      "defect": "40 KB of high-bit bytes from offset 0 under an .htm name.",
+      "history": "Decoded with replacement characters, chunked and embedded.",
+      "sources": [
+        "prompt-test F6"
+      ],
+      "frequency": "63 .htm with replacement characters",
+      "fabricator": "web_page",
+      "params": {
+        "kind": "binary"
+      },
+      "placement": "literatur",
+      "expect": {
+        "main": {
+          "outcome": [
+            "error",
+            "no_chunks"
+          ],
+          "note": "Classified as unreadable."
+        }
+      },
+      "known_gaps": [
+        {
+          "role": "main",
+          "outcome": [
+            "indexed"
+          ],
+          "min_probe_recall": 0.0,
+          "fixed_by": "open (F6)"
+        }
+      ]
+    },
+    {
+      "id": "txt_utf8_control",
+      "title": "UTF-8 text file (control)",
+      "defect": "None.",
+      "sources": [
+        "control"
+      ],
+      "fabricator": "text_file",
+      "params": {
+        "kind": "utf8"
+      },
+      "placement": "akten:intern",
+      "expect": {
+        "main": {
+          "outcome": [
+            "indexed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "txt_cp1252",
+      "title": "ANSI (cp1252) text file",
+      "defect": "A text file with umlauts as single cp1252 bytes and CR LF line ends.",
+      "history": "The text branch reads UTF-8 first and falls back to Latin-1.",
+      "sources": [
+        "docs/26",
+        "code review 2026-11-20: text branch of _read_document"
+      ],
+      "fabricator": "text_file",
+      "params": {
+        "kind": "cp1252"
+      },
+      "placement": "akten:intern",
+      "expect": {
+        "main": {
+          "outcome": [
+            "indexed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "txt_utf16",
+      "title": "UTF-16 text file (Notepad 'Unicode')",
+      "defect": "A text file with a FF FE byte-order mark and two bytes per letter.",
+      "history": "Not recorded in the audits. Found by this corpus on 2026-11-20: the text branch reads UTF-8, then Latin-1, so a UTF-16 file is stored with a NUL between all letters and none of its words can be found.",
+      "sources": [
+        "edge corpus 2026-11-20 (first reader check)",
+        "code: text branch of _read_document"
+      ],
+      "fabricator": "text_file",
+      "params": {
+        "kind": "utf16"
+      },
+      "placement": "akten:intern",
+      "expect": {
+        "main": {
+          "outcome": [
+            "indexed"
+          ],
+          "forbid_text": [
+            "\u0000"
+          ]
+        }
+      },
+      "known_gaps": [
+        {
+          "role": "main",
+          "outcome": [
+            "indexed"
+          ],
+          "min_probe_recall": 0.0,
+          "fixed_by": "open (found 2026-11-20)"
+        }
+      ]
+    },
+    {
+      "id": "markdown_note_control",
+      "title": "Markdown note (control)",
+      "defect": "None.",
+      "sources": [
+        "control"
+      ],
+      "fabricator": "text_file",
+      "params": {
+        "kind": "markdown"
+      },
+      "placement": "akten:intern",
+      "expect": {
+        "main": {
+          "outcome": [
+            "indexed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "empty_files_and_stubs",
+      "title": "Zero-byte files and attachment stubs",
+      "defect": "Zero-byte files under seven extensions, and the stubs Outlook leaves behind: ATT00001.txt of two bytes, a one-byte .md, an .htm with an empty body.",
+      "history": "Handlers returned error placeholders that were stored; then error or no_chunks records that every retry repeated. 44 stub .txt and about 230 stub .htm files.",
+      "sources": [
+        "docs/26 'Structure / robustness'",
+        "prompt-test F9",
+        "docs/26 follow-up 2026-11-19",
+        "PR #29",
+        "PR #45"
+      ],
+      "frequency": "about 370 empty stubs",
+      "fabricator": "empty_files",
+      "placement": "akten:posteingang",
+      "expect": {
+        "zero_bytes": {
+          "outcome": [
+            "empty_file",
+            "tiny_image"
+          ],
+          "note": "A zero-byte image may also fall under the tiny-image policy of PR #43."
+        },
+        "stub": {
+          "outcome": [
+            "empty_file"
+          ]
+        }
+      },
+      "known_gaps": [
+        {
+          "role": "zero_bytes",
+          "outcome": [
+            "error",
+            "no_chunks"
+          ],
+          "fixed_by": "PR #44 with PR #45",
+          "note": "PR #44 recognises a zero-byte file, PR #45 records it as empty_file."
+        },
+        {
+          "role": "stub",
+          "outcome": [
+            "no_chunks"
+          ],
+          "fixed_by": "PR #45"
+        }
+      ]
+    },
+    {
+      "id": "document_exceeds_bson_limit",
+      "title": "Document with more text than one database record holds",
+      "defect": "A 9 MB text file (the real ones: commentaries with 12 to 30 MB of text). Probes at the start and the end.",
+      "history": "'BSON document too large' after 4 to 5.5 hours each. The stored content is capped at 8 MB since PR #39; all chunks are kept.",
+      "sources": [
+        "docs/27 §4.2",
+        "docs/27 §5",
+        "PR #39"
+      ],
+      "frequency": "3",
+      "fabricator": "text_file",
+      "params": {
+        "kind": "huge",
+        "megabytes": 9
+      },
+      "placement": "literatur",
+      "tiers": [
+        "standard",
+        "scale"
+      ],
+      "expect": {
+        "main": {
+          "outcome": [
+            "indexed"
+          ],
+          "document_flags": {
+            "metadata.content_truncated": true
+          },
+          "max_seconds": 3600
+        }
+      }
+    },
+    {
+      "id": "media_deferred_backlog",
+      "title": "Audio and video in an ordinary run",
+      "defect": "A silent WAV, an .m4a with the 3GPP brand and a small .mp4.",
+      "history": "Whisper downloads blocked all 16 slots; videos were stored as '[Video: … not yet supported]'. Media files are deferred to a dedicated run since PR #38.",
+      "sources": [
+        "docs/26",
+        "docs/27 §4.1",
+        "media run notes 2026-11-19",
+        "PR #38"
+      ],
+      "frequency": "234 deferred records",
+      "fabricator": "media_stub",
+      "placement": "akten:beweis",
+      "expect": {
+        "silence": {
+          "outcome": [
+            "media_deferred"
+          ]
+        },
+        "m4a_3gpp": {
+          "outcome": [
+            "media_deferred"
+          ]
+        },
+        "video": {
+          "outcome": [
+            "media_deferred"
+          ]
+        }
+      }
+    },
+    {
+      "id": "media_run_failures",
+      "title": "What the media run itself got wrong",
+      "defect": "Clips without speech, .m4a files with the 3GPP brand, MPEG layer 2 audio under .mp3, videos without an audio stream, 3.5 GB videos.",
+      "history": "71 of 179 new documents were hallucinated stubs under 100 characters; 3GPP audio went to the video pipeline; multi-gigabyte files hit the 60 s content-hash cap.",
+      "sources": [
+        "media run notes 2026-11-19"
+      ],
+      "frequency": "16 failures and 71 stubs in 229 files",
+      "todo": "Needs a media run (GPU, Whisper) as the check; the stub files of media_deferred_backlog are its input."
+    },
+    {
+      "id": "surrogate_escaped_legacy_byte",
+      "title": "Reader output with an unpaired surrogate",
+      "defect": "A cp1252 'ß' (0xDF) that a reader decoded with surrogateescape.",
+      "history": "The embedder answered HTTP 400 'ill-formed UTF-8 byte' and rejected the whole batch; the file was lost without a record.",
+      "sources": [
+        "prompt-test F32"
+      ],
+      "frequency": "3 rejections of one sentence",
+      "todo": "The reader that produced the surrogate is not identified."
+    },
+    {
+      "id": "chunk_budget_and_tokenizer_mismatch",
+      "title": "Chunks the embedder counts differently",
+      "defect": "A chunk at the token limit plus heading context (513-514 tokens against 512); a digit- and pipe-heavy table chunk of 3,451 characters that the embedder counts as 9,439 tokens.",
+      "history": "HTTP 500 'input is too large', the batch retried three times, the chunk dropped.",
+      "sources": [
+        "prompt-test F10",
+        "prompt-test F36",
+        "prompt-test F40",
+        "docs/27 §6 item 4",
+        "PR #39"
+      ],
+      "frequency": "420 HTTP 500 in one window",
+      "todo": "Needs the embedder's tokenizer to construct a chunk at the boundary."
+    }
+  ]
+}

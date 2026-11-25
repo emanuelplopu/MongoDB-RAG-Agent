@@ -184,6 +184,96 @@ Rescores stored chat results with the current scorer and rewrites the summaries.
 
 Every chart has a crosshair tooltip that lists all series, arrow-key navigation and a per-minute table view. Series files written before the sampler recorded host metrics render too, with the charts their data supports.
 
+## Edge-case registry and smoke corpus
+
+The generated case files above are clean: well-formed DOCX, PDF and EML with known answers. Real shares are not. Every ingestion and retrieval issue this project has hit is therefore recorded once, as data, in the **edge-case registry** (`data/edge_cases/*.json`, code in `edge/`). From it the generator fabricates a **smoke corpus** of deliberately defective files, each with the outcome the pipeline is supposed to produce. It needs no language model, no network and no real document.
+
+| Part | What it is |
+|---|---|
+| Registry entry | One issue: the file property that triggers it, what the pipeline did when it was found, where that is documented, how often the real corpus showed it, the fabricator that builds such a file, and the expected outcome per file role. |
+| Fabricator | A function that writes the file (`edge/fab_*.py`): Word 6 and Word 97 binaries, Outlook `.msg`, Excel 5 workbooks, packages with backslash member names, pure scans, fax scans, phone photos, DOS-era text, and so on. Legacy containers are written by a small OLE2 writer (`edge/cfb.py`). |
+| Defect check | Proof at build time that the file really has the defect (a zip that does not open, a PDF without a text layer, a 162-byte owner file). A library update that quietly repairs a fabricated defect fails the build. |
+| Probes | Two values in every text, a reference number and an amount, that occur in that file only. A check finds a file's text after ingestion by its probes; a missing probe means content was lost on the way. |
+| Expectation | The intended outcome (`indexed`, `not_discovered`, `duplicate`, `image_only_pdf`, `error`, `media_deferred`, `empty_file`, `encrypted`, …), with limits where they matter: probe recall, a time budget, strings that must not be stored, fields of the stats record. |
+| Known gap | An outcome that is wrong but expected from a build that lacks a named fix (`fixed_by: "PR #45"` or `"open (F39)"`). A check reports it as `known_gap`, apart from `pass` and `fail`. |
+
+Three verdicts keep a run readable: **pass** is the intended behaviour, **known gap** is a recorded shortcoming of the build under test, and **fail** is something nobody has written down yet. When a fix is merged, its `known_gaps` lines are deleted from the registry; from then on the old behaviour fails.
+
+### Commands
+
+```powershell
+uv run quellexctl synth edge list                    # all entries; --missing shows those without a fabricator
+uv run quellexctl synth edge build --output-root C:/RecallHub_Synthetic --run-name kanzlei_edge_v1
+uv run quellexctl synth edge verify --output-root C:/RecallHub_Synthetic --run-name kanzlei_edge_v1
+uv run quellexctl synth edge check-db --output-root C:/RecallHub_Synthetic --run-name kanzlei_edge_v1 --database rag_synth_edge
+uv run quellexctl synth edge rejudge --output-root C:/RecallHub_Synthetic --run-name kanzlei_edge_v1 --name database
+```
+
+- **`build`** writes the files into `corpus/<Kanzlei>/` of the run: six code-made case files under `Akten/` plus `Vorlagen`, `Archiv`, `Literatur` and `Kanzleiorganisation`. It also writes `edge/manifest.json` (every file with hash, probes, defect facts and expectation) and `edge/build.json`. `--tier smoke` (default, 153 files, 17 MB, about 35 s) leaves out the entries that are slow by nature; `--tier standard` adds the 2,670 x 32 spreadsheet, the 60-page scan and the 9 MB text. The same seed gives the same bytes on every build.
+- **`verify`** re-checks an existing corpus after a copy or sync: every file present, unchanged and still defective.
+- **`check-readers`** runs the file filter and the readers of the checkout it is started from, without MongoDB, chunker or embedder. It names the outcome the ingestion loop would record, using that checkout's own helpers. It covers everything that goes wrong before chunking, in about 12 minutes for the smoke tier.
+- **`check-db`** compares a finished ingestion with the manifest: `documents`, `chunks`, `ingestion_stats` and `failed_documents`, read-only. This is the whole pipeline, including chunking, embedding and copies.
+- **`rejudge`** applies the current registry to a stored check without reading or ingesting anything again.
+
+Reports go to `edge/check_<name>.json` and `.md`.
+
+### Running the reader check
+
+The readers need Tesseract, antiword and the Docling models, so the check runs in the worker image. The checkout's generator package is mounted over the image's copy, the container has no network, and the worker's settings come from an env file (`docker inspect rag-ingestion-worker --format '{{range .Config.Env}}{{println .}}{{end}}'`):
+
+```powershell
+docker run --rm --network none --cpus 8 --env-file worker.env -e PYTHONUTF8=1 `
+  -v "${PWD}/backend/evaluation/synthetic_corpus:/app/backend/evaluation/synthetic_corpus:ro" `
+  -v "C:/RecallHub_Synthetic:/synth" -w /app --entrypoint /app/.venv/bin/python `
+  recallhub-ingestion-worker:latest -m backend.evaluation.synthetic_corpus edge check-readers `
+  --output-root /synth --run-name kanzlei_edge_v1 --jobs 6
+```
+
+To test a branch before it is built into an image, mount its `src` folder over `/app/src` as well.
+
+### Running the database check
+
+1. Mount `corpus/<Kanzlei>` of the run into the backend and the worker and add a profile with a new `rag_synth…` database.
+2. Ingest with an **incremental** run into the empty database (`bench-ingest --incremental`). Only incremental runs compare content hashes, so only they recognise copies.
+3. Run `edge check-db --database <name>`; add `--job-id` to judge one job only.
+
+`bench-ingest` counts the edge files it expects to be discovered, so its file-count guard works for a run that holds generated cases, edge files or both.
+
+### Adding an issue
+
+1. Add an entry to the matching file under `data/edge_cases/` (or to a directory passed with `--registry-dir`): `id`, `title`, `defect`, `history`, `sources`, `frequency`.
+2. If an existing fabricator can build the file, name it and set `params`; otherwise write one in `edge/fab_*.py` and give its files a defect check through `facts={"check": …}`.
+3. State the intended outcome per role under `expect`, and the present wrong outcome under `known_gaps` if the fix is not merged.
+4. An entry that cannot be fabricated yet gets `"todo"` with the reason; `edge list --missing` is the backlog.
+
+Entries describe real findings by their properties only. Never copy a client's, person's or matter's name, a real file name or a real identifier into the registry.
+
+### First run (2026-11-20)
+
+The registry holds 157 entries, 111 of them fabricated; the smoke tier builds 108 entries into 153 files.
+
+The reader check ran in the deployed worker image (`recallhub-ingestion-worker:statute-fix-20261119`, the worker's settings, no network), once with the image's own readers and once per open pull request with that branch's `src` mounted over them:
+
+| Reader code | Pass | Known gap | Fail |
+|---|---|---|---|
+| main `9851265` (deployed) | 112 | 41 | 0 |
+| PR #42 branch (PowerPoint readers) | 114 | 39 | 0 |
+| PR #43 branch (tiny images, GIFs) | 116 | 37 | 0 |
+| PR #44 branch (Word files by content) | 118 | 35 | 0 |
+| PR #45 branch (files without text) | 131 | 22 | 0 |
+
+Each branch closes the gaps the registry attributes to it, and no file that passes on main fails on a branch. That is the calibration the corpus has to pass: it reproduces the failures the real corpus showed, and it shows the measured effect of each fix.
+
+What the first run added to the record:
+
+- **UTF-16 text files** (Notepad's "Unicode") are stored with a NUL between all letters, so none of their words can be found. The text branch of the reader tries UTF-8 and then Latin-1. Entry `txt_utf16`.
+- **A PDF cut off after a third** is repaired by the PDF library to a file without content and recorded as `no_chunks`. With PR #45 it becomes `empty_file`, a success outcome that no retry looks at again. Entry `pdf_truncated`.
+- **A scan of empty pages** can come back from OCR with about 160 characters of letter soup, which is indexed. Entry `pdf_blank_scan`.
+- **Order of the open fixes.** PR #45 alone records a picture-only presentation as `empty_file`, which retries skip; the picture OCR of PR #42 has to run first. Zero-byte files become `empty_file` only with PR #44 and PR #45 together; under PR #45 alone five of the seven zero-byte files stay `error`.
+- Confirmed on the deployed build: a `.msg` subject keeps its NUL terminator in the title (`msg_subject_trailing_nul`), Mac Roman text loses its umlauts (`legacy_text_mac_roman`), a binary file named `.htm` is indexed (`htm_obfuscated_binary`), and values that exist only in a PDF's running header or footer are not indexed (0 of 2, `INGEST_PAGE_FURNITURE` is off). With `MSG_EXTRACT_ATTACHMENTS` on, the text of a typed and a scanned e-mail attachment is found (4 of 4 values).
+
+Not covered yet: a full ingestion of the edge corpus with `check-db` (chunking, embedding, copies), a search check for the manifest's ten retrieval probes, and the 46 entries without a fabricator (`edge list --missing`), most of which need matters with gold answers or a job-level scenario.
+
 ## Agent fixes found by the benchmark
 
 The first thinking-mode run (bench1, gemma4:12b) answered 17% correctly against 54% in fast mode. The causes, all fixed in `backend/agent/`:

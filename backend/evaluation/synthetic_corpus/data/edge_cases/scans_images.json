@@ -1,0 +1,209 @@
+{
+  "category": "scans_images",
+  "description": "Image files and what OCR does to them: page scans, phone photos, furniture images, containers and impostors.",
+  "cases": [
+    {
+      "id": "image_scan_jpg_control",
+      "title": "Scanned page as JPEG (control)",
+      "defect": "None: a clean 150-dpi scan of one typed page.",
+      "sources": ["control", "docs/24"],
+      "fabricator": "image_scan_page",
+      "params": {"format": "jpg"},
+      "expect": {"main": {"outcome": ["indexed"]}}
+    },
+    {
+      "id": "image_scan_png",
+      "title": "Scanned page as PNG",
+      "defect": "The control scan in another container.",
+      "sources": ["control"],
+      "fabricator": "image_scan_page",
+      "params": {"format": "png", "kind": "vollmacht"},
+      "expect": {"main": {"outcome": ["indexed"]}}
+    },
+    {
+      "id": "image_scan_webp_bmp",
+      "title": "Scanned page as BMP",
+      "defect": "The control scan as an uncompressed bitmap.",
+      "sources": ["control"],
+      "fabricator": "image_scan_page",
+      "params": {"format": "bmp", "kind": "aktenvermerk"},
+      "expect": {"main": {"outcome": ["indexed"]}}
+    },
+    {
+      "id": "gif_full_page_scan",
+      "title": "Full-page scan stored as GIF",
+      "defect": "A scanned contract page as a GIF (the real ones: 2,550 x 3,510 pixels, about 111 KB).",
+      "history": "Read correctly (1,743 clean characters); it must survive the rule that drops tiny GIFs.",
+      "sources": ["docs/26 follow-up 2026-11-19", "GIF retry notes 2026-11-19"],
+      "frequency": "73 GIFs indexed in the retry",
+      "fabricator": "image_scan_page",
+      "params": {"format": "gif", "kind": "beschluss", "dpi": 200},
+      "expect": {"main": {"outcome": ["indexed"]}}
+    },
+    {
+      "id": "ocr_section_sign_misread",
+      "title": "Paragraph signs in a scan",
+      "defect": "A scanned page dense with statute citations ('§ 1295 Abs 1 ABGB', '§§ 922 ff ABGB').",
+      "history": "Tesseract read '$ 94', '$$ RAO', '5 10 AVG', '8 65'. A repair step restores the sign before a number and statute marker.",
+      "sources": ["docs/24 Round 2", "PR #2"],
+      "frequency": "5 of 42 real pages",
+      "fabricator": "image_scan_with_phrases",
+      "params": {"phrases": ["§ 1295 Abs 1 ABGB", "§§ 922 ff ABGB", "§ 41 ZPO", "§ 9 RAO", "§ 1489 ABGB", "§ 933 ABGB"]},
+      "placement": "akten:schriftsatz",
+      "expect": {"main": {"outcome": ["indexed"], "min_probe_recall": 0.85}}
+    },
+    {
+      "id": "ocr_uppercase_umlaut_headings",
+      "title": "Upper-case headings with umlauts",
+      "defect": "Bold upper-case headings containing Ü, Ö and Ä on a scanned page.",
+      "history": "GEBOHRENBEFREIT, STRARENVERKEHR, KONIGREICH, EROFFNUNG: not fixable with either Tesseract model set.",
+      "sources": ["docs/24"],
+      "frequency": "4 tokens in 42 pages",
+      "fabricator": "image_scan_with_phrases",
+      "params": {"phrases": ["GEBÜHRENBEFREIT", "STRASSENVERKEHR", "KÖNIGREICH ÖSTERREICH", "ERÖFFNUNG DES VERFAHRENS"], "heading": true},
+      "placement": "akten:gericht",
+      "expect": {"main": {"outcome": ["indexed"]}},
+      "known_gaps": [{"role": "main", "outcome": ["indexed"], "min_probe_recall": 0.3, "fixed_by": "open (docs/24)"}]
+    },
+    {
+      "id": "ocr_single_char_slips",
+      "title": "Superscripts, IBANs and check letters",
+      "defect": "A scan carrying '84 m²', an IBAN and a case number with its check letter.",
+      "history": "'84 m?', a space inside the IBAN, check letter g read as 9.",
+      "sources": ["docs/24", "docs/25"],
+      "frequency": "6 of 117 synthetic facts",
+      "fabricator": "image_scan_with_phrases",
+      "params": {"phrases": ["84 m²", "AT61 1904 3002 3457 3201", "13 Cg 39/16g"]},
+      "placement": "akten:beweis",
+      "expect": {"main": {"outcome": ["indexed"]}},
+      "known_gaps": [{"role": "main", "outcome": ["indexed"], "min_probe_recall": 0.4, "fixed_by": "open (docs/24)"}]
+    },
+    {
+      "id": "scan_low_dpi",
+      "title": "Photocopy at 75 dpi",
+      "defect": "A page scanned at 75 dpi.",
+      "history": "Plans, price lists and 100-dpi photocopies came back as letter or digit soup: 8 to 13 documents per 300-file sample.",
+      "sources": ["prompt-test F12", "docs/24"],
+      "frequency": "8-13 of 300 per sample",
+      "fabricator": "image_scan_page",
+      "params": {"format": "jpg", "dpi": 75, "kind": "protokoll"},
+      "expect": {"main": {"outcome": ["indexed", "no_chunks"], "min_probe_recall": 0.5, "note": "Readable text, or nothing stored; never soup."}},
+      "known_gaps": [{"role": "main", "outcome": ["indexed"], "min_probe_recall": 0.0, "fixed_by": "open (F12: quality score)"}]
+    },
+    {
+      "id": "image_tiny_logo_or_spacer",
+      "title": "Page furniture saved as image files",
+      "defect": "A 194 x 109 letterhead logo, a 1,200 x 25 spacer GIF and a 16-pixel button, as mail clients and saved web pages leave them.",
+      "history": "1 to 5 s of OCR each, then no_chunks or a few characters of logo text; 8,624 placeholder documents ('[Image: … - OCR extracted minimal text]') were stored and embedded before PR #39.",
+      "sources": ["docs/27 §4.1", "docs/25", "GIF retry notes 2026-11-19", "PR #39", "PR #43", "PR #45"],
+      "frequency": "8,624 stored placeholders; 600 of 771 GIFs below the size thresholds",
+      "fabricator": "image_tiny",
+      "placement": "akten:korrespondenz",
+      "expect": {"main": {"outcome": ["tiny_image", "image_no_text"], "note": "A success record that retries leave alone."}},
+      "known_gaps": [{"role": "main", "outcome": ["no_chunks", "indexed"], "min_probe_recall": 0.0, "fixed_by": "PR #43 / PR #45"}]
+    },
+    {
+      "id": "image_no_text",
+      "title": "Photos without text",
+      "defect": "A 640 x 480 photo and a 12-megapixel photo that show no text.",
+      "history": "OCR returned 10 to 280 noise tokens until the noise gate; then no_chunks, retried by every retry_no_chunks run. About 9,000 files.",
+      "sources": ["docs/25 class 4", "docs/26 follow-up 2026-11-19", "PR #4", "PR #45"],
+      "frequency": "about 9,000",
+      "fabricator": "image_photo_no_text",
+      "placement": "akten:beweis",
+      "expect": {"main": {"outcome": ["image_no_text"], "max_seconds": 60}},
+      "known_gaps": [{"role": "main", "outcome": ["no_chunks"], "fixed_by": "PR #45"}]
+    },
+    {
+      "id": "image_phone_photo_letter",
+      "title": "Letter photographed with a phone",
+      "defect": "An 8-megapixel photo of a letter on a desk: perspective, uneven light, soft focus.",
+      "history": "23 to 67 s each under Tesseract until the megapixel cap; the OCR lines of photographed letters ended up under the picture item and were lost (about 800 to 1,200 files).",
+      "sources": ["docs/24 Round 2", "docs/25", "docs/26 follow-up 2026-11-19", "PR #4", "PR #45"],
+      "frequency": "584 of 1,000 photos capped; 800-1,200 with text under the picture",
+      "fabricator": "image_phone_photo_letter",
+      "placement": "akten:posteingang",
+      "expect": {"main": {"outcome": ["indexed"], "min_probe_recall": 0.5, "max_seconds": 60}},
+      "known_gaps": [{"role": "main", "outcome": ["no_chunks"], "fixed_by": "PR #45"}]
+    },
+    {
+      "id": "image_mpo_container",
+      "title": "Multi-picture JPEG (MPO)",
+      "defect": "A JPEG file that is an MPO container with a second, smaller frame.",
+      "history": "Docling: 'Could not load image'. Re-saved as PNG before conversion since PR #4.",
+      "sources": ["docs/25", "PR #4"],
+      "frequency": "2 of 1,000",
+      "fabricator": "image_container_quirk",
+      "params": {"kind": "mpo"},
+      "expect": {"main": {"outcome": ["indexed"]}}
+    },
+    {
+      "id": "image_zero_dpi_tag",
+      "title": "JPEG with a 0 x 0 DPI tag",
+      "defect": "A JPEG whose resolution tag is (0, 0).",
+      "history": "Docling refused it. Re-saved as PNG since PR #4.",
+      "sources": ["docs/25", "PR #4"],
+      "frequency": "7 of 1,000",
+      "fabricator": "image_container_quirk",
+      "params": {"kind": "zero_dpi"},
+      "expect": {"main": {"outcome": ["indexed"]}}
+    },
+    {
+      "id": "tiff_multipage",
+      "title": "Multi-page TIFF scan",
+      "defect": "A TIFF with three frames, each a different document; the DPI tag is a rational number.",
+      "history": "Flattened to page 1; the rational DPI tag also forced a needless re-save of every TIFF.",
+      "sources": ["docs/26", "docs/26 follow-up 2026-10-23"],
+      "frequency": "3 of 10 sampled; 242 TIFFs",
+      "fabricator": "tiff_multipage",
+      "placement": "akten:beweis",
+      "expect": {"main": {"outcome": ["indexed"], "min_probe_recall": 0.8}}
+    },
+    {
+      "id": "gif_animated",
+      "title": "Animated GIF",
+      "defect": "A GIF of 12 frames, each the same text page with a moving mark.",
+      "history": "Every frame was OCRed as a page: the same text 27 times in 38 s, 75 pages in 78 s.",
+      "sources": ["GIF retry notes 2026-11-19", "docs/26 follow-up 2026-11-19", "PR #43"],
+      "frequency": "52 animated GIFs",
+      "fabricator": "gif_animated",
+      "placement": "akten:ablage",
+      "expect": {"main": {"outcome": ["indexed"], "max_seconds": 15, "note": "First frame only."}},
+      "known_gaps": [{"role": "main", "outcome": ["indexed"], "min_probe_recall": 1.0, "fixed_by": "PR #43", "note": "Indexed, but every frame is read."}]
+    },
+    {
+      "id": "image_named_non_image",
+      "title": "Style sheet, script and cut-off JPEG under image names",
+      "defect": "CSS and JavaScript saved as .gif by a browser, and a JPEG of which only the first quarter exists.",
+      "history": "The CSS was sniffed as CSV and 6,313 characters were stored as a 'table'; the script ended as an error.",
+      "sources": ["GIF retry notes 2026-11-19", "docs/26 follow-up 2026-11-19", "PR #43"],
+      "frequency": "7 non-images among 837 GIFs",
+      "fabricator": "image_not_an_image",
+      "placement": "akten:ablage",
+      "expect": {
+        "css": {"outcome": ["error"]},
+        "script": {"outcome": ["error"]},
+        "truncated": {"outcome": ["error", "indexed", "no_chunks"], "note": "A partial page may still be readable."}
+      },
+      "known_gaps": [{"role": "css", "outcome": ["indexed", "no_chunks"], "min_probe_recall": 0.0, "fixed_by": "PR #43"},
+                     {"role": "script", "outcome": ["indexed", "no_chunks"], "min_probe_recall": 0.0, "fixed_by": "PR #43"}]
+    },
+    {
+      "id": "ocr_engine_and_models",
+      "title": "OCR engine choice and model availability",
+      "defect": "Not a file property: RapidOCR without a language hint turned legible German lines into letter soup and glued tokens; the worker downloaded its models at first use.",
+      "history": "38 % of real pages lost a sentence or value; fixed by Tesseract deu+eng and models baked into the image.",
+      "sources": ["docs/24", "PR #2", "PR #3"],
+      "frequency": "16 of 42 real pages",
+      "todo": "Configuration, not a file: every scan entry of this registry fails if the engine regresses."
+    },
+    {
+      "id": "ocr_hard_content",
+      "title": "Handwriting, ticks over digits, bleed-through, faint blocks",
+      "defect": "Hand-filled forms, digits under a handwritten tick, mirrored duplex bleed-through, faint blocks that page segmentation treats as non-text.",
+      "history": "Noise, wrong digits ('15:07' for '15:00') or dropped blocks; no fix adopted.",
+      "sources": ["docs/24", "docs/25 class 3", "prompt-test F12"],
+      "todo": "Standard tier: needs a handwriting font and layered scan synthesis."
+    }
+  ]
+}

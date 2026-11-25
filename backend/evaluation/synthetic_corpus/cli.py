@@ -33,6 +33,9 @@ areas_app = typer.Typer(help="Legal areas (Rechtsgebiete).", no_args_is_help=Tru
 cases_app = typer.Typer(help="Case seeds.", no_args_is_help=True)
 app.add_typer(areas_app, name="areas")
 app.add_typer(cases_app, name="cases")
+from .edge.cli import edge_app  # noqa: E402 - registered next to the other sub-commands
+
+app.add_typer(edge_app, name="edge")
 console = Console()
 
 ConfigOpt = typer.Option(None, "--config", "-c", help="JSON config file(s), merged in order.")

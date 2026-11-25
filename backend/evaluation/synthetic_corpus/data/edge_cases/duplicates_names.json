@@ -1,0 +1,117 @@
+{
+  "category": "duplicates_names",
+  "description": "Copies, versions, file names and folders, and the identifiers that only names carry.",
+  "cases": [
+    {
+      "id": "same_run_copies",
+      "title": "The same file in three folders of one matter",
+      "defect": "Three byte-identical PDFs: in the court folder, in '_Ablage' and in 'Posteingang'.",
+      "history": "Both copies were converted, embedded and stored when they were first seen in the same run: 17 to 26 % redundant documents per window. A later copy is deferred and then skipped since PR #29. Only incremental runs compare content hashes.",
+      "sources": ["prompt-test F4", "docs/04 'Copies within one run'", "docs/27 §4.4", "PR #29"],
+      "frequency": "29,443 copies in the real corpus; 11,314 hashes stored more than once",
+      "fabricator": "exact_copies",
+      "params": {"copies": 3},
+      "expect": {"copy_set": {"outcome": ["indexed", "duplicate"], "group": "one_indexed"}},
+      "known_gaps": [{"role": "copy_set", "outcome": ["indexed"], "min_probe_recall": 1.0, "fixed_by": "run mode: a non-incremental run does not compare hashes"}]
+    },
+    {
+      "id": "near_copies_draft_and_final",
+      "title": "Draft and final version of one letter",
+      "defect": "Two Word files that differ in one amount and the word 'ENTWURF'.",
+      "history": "Near-copies are not collapsed; an answer must not take the draft's amount.",
+      "sources": ["docs/27 §7.3", "docs/20"],
+      "fabricator": "draft_and_final",
+      "placement": "akten:korrespondenz",
+      "expect": {"final": {"outcome": ["indexed"]}, "draft": {"outcome": ["indexed"]}}
+    },
+    {
+      "id": "wbk_backup_copy",
+      "title": "Word backup copy beside its document",
+      "defect": "'Sicherungskopie von <name>.wbk' next to '<name>.doc'; the backup is one edit behind.",
+      "history": "Indexed as its own document: 1,629 indexed and 8,562 queued. Skipping or tagging it as a version is a proposal.",
+      "sources": ["prompt-test F58"],
+      "frequency": "1,629 indexed",
+      "fabricator": "word_backup_copy",
+      "placement": "archiv",
+      "expect": {"document": {"outcome": ["indexed"]}, "backup": {"outcome": ["indexed"], "note": "Until backups are skipped or tagged."}}
+    },
+    {
+      "id": "long_deep_path",
+      "title": "Path longer than 260 characters",
+      "defect": "A document four folder levels deep with long German folder names.",
+      "history": "Fine in the Linux containers over CIFS (15 of 15); the limit is in host tooling.",
+      "sources": ["docs/26 'Structure / robustness'"],
+      "fabricator": "long_path",
+      "placement": "akten:korrespondenz",
+      "expect": {"main": {"outcome": ["indexed"]}}
+    },
+    {
+      "id": "difficult_file_names",
+      "title": "File names with §, &, %, #, decomposed umlauts and a no-break space",
+      "defect": "Six PDFs whose names use a paragraph sign, an en dash, an ampersand, percent and hash signs, apostrophes, macOS-style decomposed umlauts, a no-break space, an upper-case extension and repeated spaces.",
+      "history": "A no-break space between a statute's name and year needed its own rule in the title match.",
+      "sources": ["docs/26 'Structure / robustness'", "docs/04 'Statute citations'", "PR #32"],
+      "fabricator": "difficult_names",
+      "placement": "akten:schriftsatz",
+      "expect": {"main": {"outcome": ["indexed"]}}
+    },
+    {
+      "id": "identifier_only_in_file_name",
+      "title": "Company-register number that survives only in the file name",
+      "defect": "A scanned company-register extract whose text does not contain its 'FN <6 digits><letter>' number, next to several letters that carry the number in an address block.",
+      "history": "The extract dropped out of the top 10 for its own number; answers were built from letters and fee notes.",
+      "sources": ["prompt-test F25", "docs/04 'Identifier Queries'", "PR #29"],
+      "frequency": "the control question was wrong in most test rounds",
+      "fabricator": "identifier_in_file_name",
+      "placement": "akten:beweis",
+      "expect": {"extract": {"outcome": ["indexed"]}, "distractor": {"outcome": ["indexed"]}}
+    },
+    {
+      "id": "case_number_in_file_name_with_separator",
+      "title": "Case number in a file name, written with an underscore",
+      "defect": "A decision named after its case number with '_' where the slash is and no spaces.",
+      "history": "Not matched until the identifier pattern accepted separators.",
+      "sources": ["docs/04 'Identifier Queries'", "prompt-test F17", "PR #29"],
+      "fabricator": "case_number_in_file_name",
+      "placement": "akten:gericht",
+      "expect": {"main": {"outcome": ["indexed"]}}
+    },
+    {
+      "id": "retrieval_probe_letter",
+      "title": "Queries that broke or misled search",
+      "defect": "An ordinary letter that carries the search probes: its exact amount sentence, a question of more than 25 terms around a statute citation, its reference number, its matter code, and two queries nothing answers.",
+      "history": "Exact sentences ranked first in 22 % of cases because every fusion tie went to the vector hit; long questions returned HTTP 500, later 400; negatives always got ten results; matter codes were found for 4 of 12.",
+      "sources": ["docs/27 §7.3", "docs/27 §7.7", "prompt-test F28", "prompt-test F56", "PR #34", "PR #39", "PR #40"],
+      "fabricator": "search_probes",
+      "placement": "akten:korrespondenz",
+      "expect": {"main": {"outcome": ["indexed"]}}
+    },
+    {
+      "id": "cross_run_copies_and_surplus",
+      "title": "Copies across runs and surplus stored copies",
+      "defect": "A file already indexed under another path; copies stored through non-incremental paths or half-finished saves.",
+      "history": "Every resume re-hashed all copies (about 15 minutes); 16,526 surplus documents with about 200,000 chunks; no unique index.",
+      "sources": ["docs/26", "docs/27 §2", "docs/27 §4.4", "docs/27 §5"],
+      "frequency": "218,165 duplicate records; 16,526 surplus documents",
+      "todo": "Needs a second run over the corpus; the files of same_run_copies are its input."
+    },
+    {
+      "id": "failure_record_duplicates_and_atomic_save",
+      "title": "Failure records that outlive their file's success",
+      "defect": "A file that times out and is indexed later, or fails again; a re-ingest of a stored file.",
+      "history": "136 of 155 open timeout records belonged to indexed files; each failed retry added a row; the old version was deleted before the new one was written.",
+      "sources": ["docs/27 §4.5", "docs/27 §4.6", "PR #39"],
+      "frequency": "3,041 of 10,003 open records resolvable",
+      "todo": "Job-lifecycle scenario: needs an induced timeout and a retry."
+    },
+    {
+      "id": "generic_shared_titles",
+      "title": "Hundreds of documents with one title",
+      "defect": "E-filing printouts that all carry the same title.",
+      "history": "Citations named the title only; an answer was taken from another matter's document of the same title (456, 365 and 30 documents for three titles).",
+      "sources": ["prompt-test F15"],
+      "frequency": "456 documents for one title",
+      "todo": "Standard tier: needs many matters with gold questions."
+    }
+  ]
+}

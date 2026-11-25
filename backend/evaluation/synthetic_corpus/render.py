@@ -15,7 +15,7 @@ import shutil
 import subprocess
 import tempfile
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from email.message import EmailMessage
 from email.utils import format_datetime
 from pathlib import Path
@@ -29,6 +29,8 @@ from .text_utils import format_date_de
 logger = logging.getLogger(__name__)
 
 COST_MARKER = "[[KOSTENTABELLE]]"
+#: Creation date written into every generated PDF, so the same input gives the same bytes.
+PDF_EPOCH = datetime(2000, 1, 1, tzinfo=timezone.utc)
 BlockKind = Literal["header", "title", "heading", "para", "bullet", "table", "closing", "email_header", "spacer"]
 
 
@@ -175,6 +177,11 @@ def canonical_text(blocks: list[Block]) -> str:
 
 def render_docx(blocks: list[Block], path: Path, *, title: str, author: str, doc_date: str) -> None:
     """Write a DOCX file."""
+    fsutil.write_bytes(path, docx_bytes(blocks, title=title, author=author, doc_date=doc_date))
+
+
+def docx_bytes(blocks: list[Block], *, title: str, author: str, doc_date: str) -> bytes:
+    """Render blocks to the bytes of a DOCX file."""
     from docx import Document
     from docx.shared import Pt
 
@@ -214,7 +221,7 @@ def render_docx(blocks: list[Block], path: Path, *, title: str, author: str, doc
             document.add_paragraph(b.text)
     buf = io.BytesIO()
     document.save(buf)
-    fsutil.write_bytes(path, buf.getvalue())
+    return buf.getvalue()
 
 
 def _find_fonts(cfg: PdfConfig) -> tuple[str, str]:
@@ -246,6 +253,7 @@ def pdf_bytes(blocks: list[Block], cfg: PdfConfig, *, title: str, author: str, p
                 self.cell(0, 6, f"Seite {self.page_no()} von {{nb}}", align="C")
 
     pdf = _PDF(format="A4")
+    pdf.set_creation_date(PDF_EPOCH)
     pdf.set_margins(20, 18, 20)
     pdf.set_auto_page_break(True, margin=18)
     pdf.add_font("Body", "", regular)

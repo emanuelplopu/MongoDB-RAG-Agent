@@ -1,0 +1,551 @@
+{
+  "category": "pdf",
+  "description": "PDFs: pure scans, mixed files, protected and damaged files, layouts that mislead text extraction.",
+  "cases": [
+    {
+      "id": "pdf_born_digital_control",
+      "title": "Born-digital PDF (control)",
+      "defect": "None: a PDF with a text layer.",
+      "sources": [
+        "control"
+      ],
+      "fabricator": "pdf_text",
+      "placement": "akten:korrespondenz",
+      "expect": {
+        "main": {
+          "outcome": [
+            "indexed"
+          ],
+          "stats_flags": {
+            "image_only_pdf": null
+          }
+        }
+      }
+    },
+    {
+      "id": "pdf_image_only_scan",
+      "title": "Pure scan: PDF without a text layer",
+      "defect": "Every page is one image; the first three pages have fewer than 50 characters of text.",
+      "history": "The concurrent loop recorded such files as image_only_pdf and returned before OCR: about 30 % of all PDFs. Later, files were 'converted' with no text and left neither document nor failure.",
+      "sources": [
+        "docs/26 'Critical finding'",
+        "prompt-test F9",
+        "PR #29"
+      ],
+      "frequency": "27 of 90 sampled, about 30,000 projected",
+      "fabricator": "pdf_image_only",
+      "placement": "akten:gericht",
+      "expect": {
+        "main": {
+          "outcome": [
+            "indexed"
+          ],
+          "stats_flags": {
+            "image_only_pdf": true
+          }
+        }
+      }
+    },
+    {
+      "id": "pdf_blank_scan",
+      "title": "Scan of empty pages",
+      "defect": "A two-page scan with no text at all (back sides of a duplex scan).",
+      "history": "Recorded as no_chunks; since PR #29 as image_only_pdf ('OCR found no text'), retryable on request. Seen with this corpus on 2026-11-20: depending on the scanner noise, OCR returns about 160 characters of letter soup for an empty page and the file is indexed with it.",
+      "sources": [
+        "docs/26",
+        "docs/04 'Pure scans in the stats'",
+        "PR #29",
+        "prompt-test F12"
+      ],
+      "frequency": "2 of 5 re-OCRed samples",
+      "fabricator": "pdf_blank_scan",
+      "placement": "akten:posteingang",
+      "expect": {
+        "main": {
+          "outcome": [
+            "image_only_pdf"
+          ]
+        }
+      },
+      "known_gaps": [
+        {
+          "role": "main",
+          "outcome": [
+            "indexed"
+          ],
+          "fixed_by": "open (F12: quality score for OCR text)",
+          "note": "Noise read from an empty page is stored as text."
+        }
+      ]
+    },
+    {
+      "id": "pdf_photos_no_text",
+      "title": "PDF of photos without text",
+      "defect": "A three-page PDF whose pages are photos.",
+      "history": "image_only_pdf (one real file: 11 pages, 84 s).",
+      "sources": [
+        "docs/26 follow-up 2026-11-19"
+      ],
+      "frequency": "about 30",
+      "fabricator": "pdf_blank_scan",
+      "params": {
+        "photos": true
+      },
+      "placement": "akten:beweis",
+      "expect": {
+        "main": {
+          "outcome": [
+            "image_only_pdf"
+          ],
+          "max_seconds": 120
+        }
+      }
+    },
+    {
+      "id": "pdf_scan_upside_down",
+      "title": "Scan fed upside down",
+      "defect": "A pure scan whose pages are rotated by 180 degrees.",
+      "history": "Mirrored digit strings were stored. Orientation detection with a confidence floor and a verify-by-retry came with PR #4.",
+      "sources": [
+        "prompt-test F12",
+        "docs/25 class 1",
+        "PR #4"
+      ],
+      "frequency": "several per 300-file sample",
+      "fabricator": "pdf_image_only",
+      "params": {
+        "rotate": 180,
+        "kind": "mahnschreiben"
+      },
+      "placement": "akten:posteingang",
+      "expect": {
+        "main": {
+          "outcome": [
+            "indexed"
+          ],
+          "min_probe_recall": 0.5
+        }
+      }
+    },
+    {
+      "id": "pdf_scan_sideways",
+      "title": "Scan rotated by 90 degrees",
+      "defect": "A pure scan in landscape orientation with upright text turned sideways.",
+      "sources": [
+        "docs/25 class 1",
+        "PR #4"
+      ],
+      "fabricator": "pdf_image_only",
+      "params": {
+        "rotate": 90,
+        "kind": "protokoll"
+      },
+      "placement": "akten:posteingang",
+      "expect": {
+        "main": {
+          "outcome": [
+            "indexed"
+          ],
+          "min_probe_recall": 0.5
+        }
+      }
+    },
+    {
+      "id": "pdf_ccitt_fax_scan",
+      "title": "1-bit fax scan (CCITT)",
+      "defect": "A 1-bit PDF with CCITTFaxDecode streams at 200 dpi, as multifunction devices write faxes.",
+      "history": "For one device family the render came out as white glyphs on black (mean brightness 22); Tesseract read nothing from the render, its inversion or the native bitmap: image_only_pdf. 19 % of a 300-file sample.",
+      "sources": [
+        "prompt-test F30"
+      ],
+      "frequency": "102 of the first 160 image_only_pdf records",
+      "fabricator": "pdf_image_only",
+      "params": {
+        "bilevel": true,
+        "dpi": 200,
+        "kind": "schriftsatz"
+      },
+      "placement": "akten:posteingang",
+      "expect": {
+        "main": {
+          "outcome": [
+            "indexed"
+          ],
+          "min_probe_recall": 0.5,
+          "note": "The fabricated file uses the standard polarity; the real defect needs the device's BlackIs1 handling."
+        }
+      },
+      "known_gaps": [
+        {
+          "role": "main",
+          "outcome": [
+            "image_only_pdf"
+          ],
+          "fixed_by": "open (F30)"
+        }
+      ]
+    },
+    {
+      "id": "pdf_1bit_scan_scale_sensitive",
+      "title": "1-bit scan at 300 dpi",
+      "defect": "A 1-bit scan of 2,480 x 3,508 pixels per page.",
+      "history": "OCR returned 0 characters at scale 3 and at 300 dpi, 894 at scale 2. PR #45 tries smaller scales in turn.",
+      "sources": [
+        "docs/26 follow-up 2026-11-19",
+        "PR #45"
+      ],
+      "frequency": "about 20",
+      "fabricator": "pdf_image_only",
+      "params": {
+        "bilevel": true,
+        "dpi": 300,
+        "kind": "beschluss",
+        "max_pages": 2
+      },
+      "placement": "akten:gericht",
+      "expect": {
+        "main": {
+          "outcome": [
+            "indexed"
+          ],
+          "min_probe_recall": 0.5
+        }
+      },
+      "known_gaps": [
+        {
+          "role": "main",
+          "outcome": [
+            "image_only_pdf",
+            "no_chunks"
+          ],
+          "fixed_by": "PR #45"
+        }
+      ]
+    },
+    {
+      "id": "pdf_password_protected",
+      "title": "Password-protected PDF",
+      "defect": "A PDF with an /Encrypt dictionary that opens only with a user password.",
+      "history": "Stored as '[Error: Could not read file …]' and counted as ingested; later an error without the cause. The cause is named since PR #39.",
+      "sources": [
+        "prompt-test F46",
+        "docs/27 §4.2",
+        "PR #39"
+      ],
+      "frequency": "about three quarters of 30 unloadable PDFs",
+      "fabricator": "pdf_password",
+      "placement": "akten:beweis",
+      "expect": {
+        "main": {
+          "outcome": [
+            "error",
+            "encrypted"
+          ],
+          "error_contains": "password"
+        }
+      }
+    },
+    {
+      "id": "pdf_truncated",
+      "title": "PDF cut off after a third",
+      "defect": "The first third of a valid PDF.",
+      "history": "'Could not read file' with a traceback; before PR #29 the error text was stored as the document's content. Found by this corpus on 2026-11-20: a PDF cut off after a third is repaired by the PDF library to a file without content and recorded as no_chunks, which every retry_no_chunks run repeats.",
+      "sources": [
+        "prompt-test F26",
+        "docs/04 'Reader placeholders are never stored'",
+        "PR #29",
+        "edge corpus 2026-11-20 (first reader check)"
+      ],
+      "frequency": "19, later 42 stored error placeholders",
+      "fabricator": "pdf_corrupt",
+      "params": {
+        "kind": "truncated"
+      },
+      "expect": {
+        "main": {
+          "outcome": [
+            "error"
+          ],
+          "note": "An error that names the damage."
+        }
+      },
+      "known_gaps": [
+        {
+          "role": "main",
+          "outcome": [
+            "no_chunks",
+            "image_only_pdf",
+            "empty_file"
+          ],
+          "fixed_by": "open (found 2026-11-20)",
+          "note": "With PR #45 the same file becomes empty_file: a success outcome that no retry looks at again."
+        }
+      ]
+    },
+    {
+      "id": "pdf_binary_noise",
+      "title": ".pdf that is binary noise",
+      "defect": "40 KB of random bytes under a .pdf name.",
+      "sources": [
+        "prompt-test tick 25",
+        "docs/27 §4.2"
+      ],
+      "frequency": "2 of 3 errors in one window",
+      "fabricator": "pdf_corrupt",
+      "params": {
+        "kind": "noise"
+      },
+      "expect": {
+        "main": {
+          "outcome": [
+            "error"
+          ]
+        }
+      }
+    },
+    {
+      "id": "pdf_header_over_noise",
+      "title": "PDF header over a damaged body",
+      "defect": "A '%PDF-1.7' header followed by noise (pdfium: 'Data format error').",
+      "sources": [
+        "prompt-test tick 25"
+      ],
+      "fabricator": "pdf_corrupt",
+      "params": {
+        "kind": "header_only"
+      },
+      "expect": {
+        "main": {
+          "outcome": [
+            "error"
+          ]
+        }
+      }
+    },
+    {
+      "id": "pdf_named_word_doc",
+      "title": ".pdf that is a Word binary",
+      "defect": "An OLE2 Word document under a .pdf name.",
+      "history": "The Word backend demanded LibreOffice, then the raw-text fallback stored the bytes. The fallback is limited to text formats since PR #39; routing by content is a proposal.",
+      "sources": [
+        "prompt-test F21",
+        "PR #39"
+      ],
+      "frequency": "1, plus 13 copies of one 'not valid' file",
+      "fabricator": "pdf_corrupt",
+      "params": {
+        "kind": "word"
+      },
+      "expect": {
+        "main": {
+          "outcome": [
+            "error",
+            "indexed"
+          ],
+          "note": "An error today; indexed once files are routed by content."
+        }
+      }
+    },
+    {
+      "id": "pdf_mixed_text_and_scan",
+      "title": "Typed cover letter with a scanned enclosure",
+      "defect": "Page 1 has a text layer, page 2 is an image; the enclosure's values exist in the image only.",
+      "history": "Not a recorded failure of its own; it guards the path between the text-layer and the OCR branch.",
+      "sources": [
+        "docs/24",
+        "docs/26"
+      ],
+      "fabricator": "pdf_mixed_text_scan",
+      "placement": "akten:korrespondenz",
+      "expect": {
+        "main": {
+          "outcome": [
+            "indexed"
+          ],
+          "min_probe_recall": 0.75
+        }
+      }
+    },
+    {
+      "id": "pdf_tiny_logo_osd_failure",
+      "title": "Born-digital letter with a small bitmap logo",
+      "defect": "A text PDF with one bitmap of about 1 % of the page.",
+      "history": "Orientation detection ran on the logo and failed at ERROR level ('Too few characters'); 37 % of all detection runs. Harmless for the text, sometimes a stray logo word.",
+      "sources": [
+        "prompt-test F8",
+        "PR #29"
+      ],
+      "frequency": "6,168 of 16,499 detection runs in two hours",
+      "fabricator": "pdf_logo_bitmap",
+      "placement": "akten:korrespondenz",
+      "expect": {
+        "main": {
+          "outcome": [
+            "indexed"
+          ],
+          "max_seconds": 60
+        }
+      }
+    },
+    {
+      "id": "pdf_page_furniture_dropped",
+      "title": "Case number and filing stamp only in the page header and footer",
+      "defect": "A court filing whose case number, filing stamp and IBAN exist only in the running header and footer.",
+      "history": "Docling labels them furniture; export and chunker drop them. 28 of 57 loss pages lost only header or footer values. INGEST_PAGE_FURNITURE adds the layer; the live configuration had it off.",
+      "sources": [
+        "docs/25 class 2",
+        "PR #4",
+        "docs/26"
+      ],
+      "frequency": "28 of 57 loss pages on clean renders",
+      "fabricator": "pdf_page_furniture",
+      "placement": "akten:schriftsatz",
+      "expect": {
+        "main": {
+          "outcome": [
+            "indexed"
+          ],
+          "note": "The header and footer values are optional probes: the report says whether they were indexed."
+        }
+      }
+    },
+    {
+      "id": "pdf_two_column_interleaved",
+      "title": "Two-column body read across the columns",
+      "defect": "A born-digital filing with a justified two-column body.",
+      "history": "The words were stored column-interleaved, so no sentence of the body survived as a phrase.",
+      "sources": [
+        "prompt-test F33"
+      ],
+      "frequency": "1",
+      "fabricator": "pdf_two_columns",
+      "placement": "akten:schriftsatz",
+      "expect": {
+        "main": {
+          "outcome": [
+            "indexed"
+          ],
+          "note": "One probe is a nine-word phrase of the body."
+        }
+      },
+      "known_gaps": [
+        {
+          "role": "main",
+          "outcome": [
+            "indexed"
+          ],
+          "min_probe_recall": 0.6,
+          "fixed_by": "open (F33)"
+        }
+      ]
+    },
+    {
+      "id": "pdf_long_scan",
+      "title": "Sixty-page pure scan",
+      "defect": "A whole case file scanned into one PDF; probes on the first and the last page.",
+      "history": "Batches of heavy scans timed out at 902 s while their threads kept converting (209 timeouts in two hours). Workers are killable processes since PR #29.",
+      "sources": [
+        "prompt-test F1",
+        "docs/04 'Timed-out conversions'",
+        "PR #29"
+      ],
+      "frequency": "209 timeouts in 2.1 h",
+      "fabricator": "pdf_long_scan",
+      "params": {
+        "pages": 60
+      },
+      "placement": "akten:ablage",
+      "tiers": [
+        "standard",
+        "scale"
+      ],
+      "expect": {
+        "main": {
+          "outcome": [
+            "indexed"
+          ],
+          "min_probe_recall": 0.75,
+          "max_seconds": 1800
+        }
+      }
+    },
+    {
+      "id": "pdf_scan_text_under_picture",
+      "title": "Scanned page whose text Docling attaches to a picture",
+      "defect": "A scanned page the layout model classifies as one picture, with the OCR text as the picture's children.",
+      "history": "The Markdown export was '<!-- image -->': image_only_pdf although OCR had read the page. 90 % of pure scans in one window.",
+      "sources": [
+        "prompt-test F35",
+        "docs/26 follow-up 2026-10-28",
+        "PR #31"
+      ],
+      "frequency": "484 of 539 pure scans",
+      "todo": "Depends on the layout model's decision, not on a file property; covered statistically by the image-only entries."
+    },
+    {
+      "id": "pdf_scan_heading_only_body",
+      "title": "Scan page whose only body item is a heading",
+      "defect": "A scan whose first OCR line becomes a heading and the rest stays under the picture.",
+      "history": "The heading counted as body text, the fallback skipped the page: no_chunks.",
+      "sources": [
+        "docs/26 follow-up 2026-11-19",
+        "PR #45"
+      ],
+      "frequency": "about 75",
+      "todo": "Depends on the layout model's decision; needs real-layout samples to reproduce."
+    },
+    {
+      "id": "pdf_photo_exhibit_header_only",
+      "title": "Photo exhibit whose only text is the page header",
+      "defect": "A three-page PDF of photos in form wrappers; the only text is a filing stamp and exhibit number in the header.",
+      "history": "The header is furniture and the pictures have no text: 0 chunks.",
+      "sources": [
+        "docs/26 follow-up 2026-11-19",
+        "PR #45"
+      ],
+      "frequency": "about 20",
+      "todo": "Needs AcroForm wrappers around the pictures."
+    },
+    {
+      "id": "pdf_text_extraction_garbage",
+      "title": "PDF whose text layer extracts as garbage",
+      "defect": "A font encoding that yields Hangul-block characters, wrong umlaut glyphs, U+FFFD, doubled letters from bold-by-overprint, or one letter per line.",
+      "history": "Stored as is: 563 documents with U+FFFD, 191 of 52,585 with doubled letters; text search for the affected words misses.",
+      "sources": [
+        "prompt-test F6",
+        "prompt-test F12",
+        "prompt-test F19",
+        "prompt-test F41"
+      ],
+      "frequency": "563 documents with replacement characters",
+      "todo": "Needs fonts with a broken ToUnicode map; a quality score for extracted text is the open proposal."
+    },
+    {
+      "id": "pdf_stacked_tables_merged_rect",
+      "title": "Three stacked tables OCRed as one rectangle",
+      "defect": "A scanned page with three stacked tables of dates and amounts.",
+      "history": "One merged OCR rectangle; date and amount columns dropped (25 words read against 28 expected values).",
+      "sources": [
+        "docs/25 'Residual class'"
+      ],
+      "frequency": "53 of 135 lost values on the rendered set",
+      "todo": "Standard tier: needs table-heavy scan pages with gold values per cell."
+    },
+    {
+      "id": "pdf_timeout_classes",
+      "title": "PDFs that exceed the conversion or embedding budget",
+      "defect": "Table-heavy PDFs needing more than 1,800 s; 300-page commentaries whose chunks wait behind a slow embedder; books of 500-1,500 pages; files up to 8,782 pages or 304 MB.",
+      "history": "Timeouts retried with the same budget, conversions discarded after success, workers killed by the kernel.",
+      "sources": [
+        "prompt-test F43",
+        "prompt-test F44",
+        "prompt-test F51",
+        "prompt-test F53",
+        "docs/27 §4.2",
+        "PR #33"
+      ],
+      "frequency": "46 of 49 timeouts in 12 h were embedding-phase",
+      "todo": "Scale tier: needs hour-long conversions; not suitable for a smoke run."
+    }
+  ]
+}

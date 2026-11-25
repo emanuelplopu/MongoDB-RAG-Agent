@@ -1,0 +1,143 @@
+{
+  "category": "email",
+  "description": "E-mail files: Outlook .msg, RFC 5322 .eml, their attachments and what is left when a message is empty or damaged.",
+  "cases": [
+    {
+      "id": "eml_plain_control",
+      "title": "Plain-text .eml (control)",
+      "defect": "None: an RFC 5322 message with a UTF-8 text body.",
+      "sources": ["control", "docs/20"],
+      "fabricator": "mail",
+      "params": {"container": "eml"},
+      "placement": "akten:korrespondenz",
+      "expect": {"main": {"outcome": ["indexed"]}}
+    },
+    {
+      "id": "eml_html_only",
+      "title": ".eml with an HTML body only",
+      "defect": "A message without a text/plain part.",
+      "sources": ["docs/26"],
+      "fabricator": "mail",
+      "params": {"container": "eml", "body": "html"},
+      "placement": "akten:korrespondenz",
+      "expect": {"main": {"outcome": ["indexed"], "forbid_text": ["<p>", "<html>"]}}
+    },
+    {
+      "id": "msg_outlook_control",
+      "title": "Outlook .msg (control)",
+      "defect": "None: an OLE2 message with Unicode properties, one recipient and a text body. The most common file type of the real corpus.",
+      "sources": ["control", "docs/26"],
+      "frequency": "76,000 .msg files in the real corpus",
+      "fabricator": "mail",
+      "params": {"container": "msg"},
+      "placement": "akten:korrespondenz",
+      "expect": {"main": {"outcome": ["indexed"]}}
+    },
+    {
+      "id": "msg_attachments_not_opened",
+      "title": ".msg with a PDF and a scanned attachment",
+      "defect": "A message whose substance is in its attachments: a typed PDF and a scanned page.",
+      "history": "Attachments were listed by file name only; one real message carried 16 scanned PDFs. MSG_EXTRACT_ATTACHMENTS appends their text; it is off by default.",
+      "sources": ["docs/26"],
+      "frequency": "50 % of e-mails have an attachment, 30 % a substantive one",
+      "fabricator": "mail",
+      "params": {"container": "msg", "attachments": true},
+      "placement": "akten:korrespondenz",
+      "expect": {"main": {"outcome": ["indexed"], "note": "The attachments' values are optional probes: found only with MSG_EXTRACT_ATTACHMENTS on."}}
+    },
+    {
+      "id": "eml_attachments_not_opened",
+      "title": ".eml with a PDF and a scanned attachment",
+      "defect": "The same for an RFC 5322 message.",
+      "sources": ["docs/26"],
+      "fabricator": "mail",
+      "params": {"container": "eml", "attachments": true},
+      "placement": "akten:korrespondenz",
+      "expect": {"main": {"outcome": ["indexed"]}}
+    },
+    {
+      "id": "msg_subject_trailing_nul",
+      "title": ".msg whose subject keeps its NUL terminator",
+      "defect": "The subject stream ends with the two zero bytes of its terminator.",
+      "history": "The stored title ended in \\x00: citations showed it, regex and phrase matching on the title failed. 239 of 571 sampled e-mails.",
+      "sources": ["prompt-test F59"],
+      "frequency": "239 of 571",
+      "fabricator": "mail",
+      "params": {"container": "msg", "subject_nul": true},
+      "placement": "akten:korrespondenz",
+      "expect": {"main": {"outcome": ["indexed"], "forbid_text": ["\u0000"]}},
+      "known_gaps": [{"role": "main", "outcome": ["indexed"], "min_probe_recall": 1.0, "fixed_by": "open (F59)"}]
+    },
+    {
+      "id": "msg_no_property_stream",
+      "title": ".msg without its property stream",
+      "defect": "An Outlook container that lacks '__properties_version1.0'.",
+      "history": "'does not contain a property stream', recorded as error.",
+      "sources": ["docs/27 §4.2", "prompt-test tick 39"],
+      "frequency": "56",
+      "fabricator": "mail",
+      "params": {"container": "msg", "property_stream": false},
+      "placement": "akten:korrespondenz",
+      "expect": {"main": {"outcome": ["error", "indexed"], "note": "A reader that falls back to the substg streams may recover the text (backlog 6)."}}
+    },
+    {
+      "id": "msg_not_ole2",
+      "title": ".msg that is not an Outlook container",
+      "defect": "5,000 bytes of noise under a .msg name.",
+      "sources": ["docs/27 §4.2"],
+      "frequency": "14",
+      "fabricator": "mail_not_a_message",
+      "placement": "akten:korrespondenz",
+      "expect": {"main": {"outcome": ["error"]}}
+    },
+    {
+      "id": "eml_named_outlook_container",
+      "title": ".eml that is an Outlook container",
+      "defect": "An OLE2 Outlook message saved under an .eml name.",
+      "history": "The RFC parser found no headers and the binary bytes were indexed as text.",
+      "sources": ["docs/27 §3.3", "PR #39"],
+      "frequency": "2 of 73 sampled",
+      "fabricator": "mail",
+      "params": {"container": "msg", "extension": ".eml"},
+      "placement": "akten:korrespondenz",
+      "expect": {"main": {"outcome": ["indexed"]}}
+    },
+    {
+      "id": "word_named_outlook_message",
+      "title": ".doc that is an Outlook message",
+      "defect": "An OLE2 container with '__substg1.0_' streams under a .doc name.",
+      "history": "Error.",
+      "sources": ["docs/26 follow-up 2026-11-19", "PR #44"],
+      "frequency": "2",
+      "fabricator": "mail",
+      "params": {"container": "msg", "extension": ".doc"},
+      "placement": "akten:korrespondenz",
+      "expect": {"main": {"outcome": ["indexed"]}},
+      "known_gaps": [{"role": "main", "outcome": ["error"], "fixed_by": "PR #44"}]
+    },
+    {
+      "id": "mail_empty",
+      "title": "E-mails without content",
+      "defect": "An .eml with one technical header and no body; a .msg with no subject, sender or attachment and an empty RTF body.",
+      "history": "'[Empty email: …]' was stored as a document, later recorded as no_chunks.",
+      "sources": ["docs/26 follow-up 2026-11-19", "PR #39", "PR #45"],
+      "frequency": "13",
+      "fabricator": "mail_empty",
+      "placement": "akten:posteingang",
+      "expect": {"eml": {"outcome": ["empty_file"]}, "msg": {"outcome": ["empty_file"]}},
+      "known_gaps": [{"role": "eml", "outcome": ["no_chunks", "error"], "fixed_by": "PR #45"},
+                     {"role": "msg", "outcome": ["no_chunks", "error"], "fixed_by": "PR #45"}]
+    },
+    {
+      "id": "msg_attachment_also_file",
+      "title": "Attachment also saved as its own file",
+      "defect": "An e-mail with a PDF attachment, and the same PDF in the matter's attachments folder.",
+      "history": "With attachment extraction on, the text is indexed twice; these near-copies survive the copy collapse of search results.",
+      "sources": ["docs/27 §3.3", "docs/27 §7.3"],
+      "frequency": "usual in the real corpus",
+      "fabricator": "mail_attachment_also_saved",
+      "placement": "akten:korrespondenz",
+      "expect": {"mail": {"outcome": ["indexed"]}, "saved": {"outcome": ["indexed"]}}
+    }
+  ]
+}

@@ -239,7 +239,10 @@ def bench_ingest(ctx: BenchContext, *, clean: bool = True, dimensions: int = 307
     result: dict[str, Any] = {"started": _now(), "profile": ctx.profile, "database": ctx.database}
     if clean and not ctx.database.startswith("rag_synth"):
         raise RuntimeError(f"refusing a clean ingestion into {ctx.database!r}: only dedicated rag_synth* databases may be wiped")
-    expected_files = sum(len(m.files) for m in load_manifests(ctx.run_dir).values())
+    from .edge.build import expected_discovered
+
+    # Edge-case files (edge/manifest.json) are part of the corpus; sidecar and unsupported files are never discovered.
+    expected_files = sum(len(m.files) for m in load_manifests(ctx.run_dir).values()) + expected_discovered(ctx.run_dir)
     timeline: list[dict[str, Any]] = []
     sampler = ResourceSampler(ctx.containers, ctx.sample_interval_s, out_path=ctx.out_dir / "resources_ingest.jsonl",
                               ollama_url=ctx.ollama_url, health_url=ctx.base_url.rstrip("/") + "/health")
