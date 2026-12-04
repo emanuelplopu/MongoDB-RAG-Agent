@@ -1,0 +1,321 @@
+{
+  "category": "excel_powerpoint",
+  "description": "Spreadsheets and presentations, legacy binaries included.",
+  "cases": [
+    {
+      "id": "xls_legacy_binary",
+      "title": "Legacy Excel 5.0/95 workbook",
+      "defect": "An OLE2 container with a 'Book' stream (BIFF5): text and number cells, cp1252.",
+      "history": "Docling cannot read it; the stored content was '[Error: Could not read file …]'. Read with pandas and xlrd since 2026-10-23.",
+      "sources": [
+        "docs/26",
+        "docs/26 follow-up 2026-10-23"
+      ],
+      "frequency": "830",
+      "fabricator": "xls_biff5",
+      "placement": "akten:kosten",
+      "expect": {
+        "main": {
+          "outcome": [
+            "indexed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "xls_html_export",
+      "title": "HTML table saved as .xls",
+      "defect": "A file starting with '<html' under an .xls name (exports of bookkeeping software).",
+      "sources": [
+        "docs/26 follow-up 2026-10-23"
+      ],
+      "frequency": "some",
+      "fabricator": "xls_html_export",
+      "placement": "akten:kosten",
+      "expect": {
+        "main": {
+          "outcome": [
+            "indexed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "xlsx_wide_table_small",
+      "title": "Spreadsheet large enough to stall the chunker (200 x 20)",
+      "defect": "One sheet of 200 rows by 20 columns. Before the fix the chunker needed 51 s for this size, on the API's event loop.",
+      "history": "Scaling measured before the fix: 100x10 = 2 s, 200x20 = 51 s, 400x40 more than 4 min.",
+      "sources": [
+        "docs/04 'Chunking off the event loop'",
+        "PR #37"
+      ],
+      "fabricator": "xlsx_wide_table",
+      "params": {
+        "rows": 200,
+        "cols": 20
+      },
+      "placement": "akten:kosten",
+      "expect": {
+        "main": {
+          "outcome": [
+            "indexed"
+          ],
+          "max_seconds": 60
+        }
+      }
+    },
+    {
+      "id": "xlsx_huge_table_chunker_hang",
+      "title": "Spreadsheet of 2,670 rows by 32 columns",
+      "defect": "One sheet of 2,670 x 32 cells (about 2.7 MB of Markdown, 1.6 million tokens).",
+      "history": "The API's main thread ran at one core for 35 minutes and more, health checks timed out, no log line: the chunker's column split ran on the event loop. Seven hangs in two days from four copies of one sheet.",
+      "sources": [
+        "docs/04 'Chunking off the event loop'",
+        "py-spy notes 2026-11-03",
+        "PR #37"
+      ],
+      "frequency": "4 copies of one sheet; 7 hangs",
+      "fabricator": "xlsx_wide_table",
+      "params": {
+        "rows": 2670,
+        "cols": 32
+      },
+      "placement": "akten:kosten",
+      "tiers": [
+        "standard",
+        "scale"
+      ],
+      "expect": {
+        "main": {
+          "outcome": [
+            "indexed",
+            "timeout"
+          ],
+          "max_seconds": 900,
+          "note": "Indexed through the pre-split, or a timeout record after the 600 s chunk budget; never a hang."
+        }
+      }
+    },
+    {
+      "id": "xlsx_no_cell_text",
+      "title": "Workbook without cell content",
+      "defect": "An .xlsx created empty.",
+      "history": "no_chunks.",
+      "sources": [
+        "docs/26 follow-up 2026-11-19",
+        "PR #45"
+      ],
+      "frequency": "1",
+      "fabricator": "xlsx_empty",
+      "placement": "akten:intern",
+      "expect": {
+        "main": {
+          "outcome": [
+            "empty_file"
+          ]
+        }
+      },
+      "known_gaps": [
+        {
+          "role": "main",
+          "outcome": [
+            "no_chunks"
+          ],
+          "fixed_by": "PR #45"
+        }
+      ]
+    },
+    {
+      "id": "xlsx_encrypted_package",
+      "title": "Password-protected workbook",
+      "defect": "An OLE2 container with an EncryptedPackage stream under an .xlsx name.",
+      "history": "Generic read error; the cause is recorded since PR #39.",
+      "sources": [
+        "docs/27 §4.2",
+        "PR #39",
+        "PR #44"
+      ],
+      "frequency": "part of 23 unreadable Office files",
+      "fabricator": "ooxml_encrypted",
+      "params": {
+        "extension": ".xlsx"
+      },
+      "placement": "akten:kosten",
+      "expect": {
+        "main": {
+          "outcome": [
+            "encrypted",
+            "error"
+          ],
+          "note": "PR #44 names Word files; for a workbook either outcome is acceptable."
+        }
+      }
+    },
+    {
+      "id": "pptx_text_control",
+      "title": "Ordinary presentation (control)",
+      "defect": "None: a .pptx with a title slide and text slides.",
+      "sources": [
+        "control",
+        "PR #42 notes"
+      ],
+      "fabricator": "pptx_text",
+      "placement": "organisation",
+      "expect": {
+        "main": {
+          "outcome": [
+            "indexed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "pptx_picture_only",
+      "title": "Presentation whose slides are only pictures of text",
+      "defect": "A .pptx without any text item; each slide is one picture of a text page.",
+      "history": "The export was '<!-- image -->' only: 0 chunks, no_chunks. 4 of 17 decks.",
+      "sources": [
+        "PR #42 notes",
+        "docs/26 follow-up 2026-11-19"
+      ],
+      "frequency": "4 of 17",
+      "fabricator": "pptx_pictures_only",
+      "placement": "akten:beweis",
+      "expect": {
+        "main": {
+          "outcome": [
+            "indexed"
+          ],
+          "min_probe_recall": 0.5
+        }
+      },
+      "known_gaps": [
+        {
+          "role": "main",
+          "outcome": [
+            "no_chunks",
+            "empty_file"
+          ],
+          "fixed_by": "PR #42",
+          "note": "PR #45 alone records the deck as empty_file, which retries skip; the picture OCR of PR #42 has to run first."
+        }
+      ]
+    },
+    {
+      "id": "ppt_legacy_binary",
+      "title": "PowerPoint 97-2003 presentation (.ppt)",
+      "defect": "An OLE2 container with a 'PowerPoint Document' stream; the text sits in TextCharsAtom (UTF-16) and TextBytesAtom (8-bit) records.",
+      "history": "All ten failed: Docling reads .pptx only and LibreOffice is not installed.",
+      "sources": [
+        "PR #42 notes",
+        "docs/26 follow-up 2026-11-19"
+      ],
+      "frequency": "10",
+      "fabricator": "ppt_legacy",
+      "placement": "organisation",
+      "expect": {
+        "main": {
+          "outcome": [
+            "indexed"
+          ]
+        }
+      },
+      "known_gaps": [
+        {
+          "role": "main",
+          "outcome": [
+            "error"
+          ],
+          "fixed_by": "PR #42"
+        }
+      ]
+    },
+    {
+      "id": "ppt_named_pptx_package",
+      "title": ".ppt that is a .pptx package",
+      "defect": "A PowerPoint package (zip) under the legacy .ppt name.",
+      "sources": [
+        "docs/26 follow-up 2026-11-19",
+        "PR #42"
+      ],
+      "fabricator": "pptx_text",
+      "params": {
+        "extension": ".ppt"
+      },
+      "placement": "organisation",
+      "expect": {
+        "main": {
+          "outcome": [
+            "indexed"
+          ]
+        }
+      },
+      "known_gaps": [
+        {
+          "role": "main",
+          "outcome": [
+            "error"
+          ],
+          "fixed_by": "PR #42"
+        }
+      ]
+    },
+    {
+      "id": "pptx_truncated_package",
+      "title": "Presentation cut off inside a picture",
+      "defect": "A .pptx whose last 40 % are missing (the real file ended at 229,376 bytes inside a JPEG; 18 slide parts were complete before the cut).",
+      "history": "Error. PR #42 walks the local zip headers and returns the complete slides.",
+      "sources": [
+        "PR #42 notes",
+        "docs/26 follow-up 2026-11-19"
+      ],
+      "frequency": "2 copies of one package",
+      "fabricator": "ooxml_truncated",
+      "params": {
+        "extension": ".pptx",
+        "keep": 0.6
+      },
+      "placement": "organisation",
+      "expect": {
+        "main": {
+          "outcome": [
+            "error",
+            "indexed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "ppt_master_placeholder_text",
+      "title": "Master placeholders leak from a .ppt",
+      "defect": "A .ppt with title masters and older object copies.",
+      "history": "A naive read returns 'Hier klicken, um Master-Titelformat zu bearbeiten' and slide-number placeholders.",
+      "sources": [
+        "docs/26 follow-up 2026-11-19",
+        "PR #42"
+      ],
+      "frequency": "3 of 10 decks",
+      "todo": "Needs persist directories and master slides in the fabricated .ppt."
+    },
+    {
+      "id": "ppt_photo_deck_or_encrypted",
+      "title": ".ppt of photos, or an encrypted .ppt",
+      "defect": "A .ppt without text whose Pictures stream holds JPEG/PNG blips, or one with a CryptSession10Container.",
+      "sources": [
+        "docs/26 follow-up 2026-11-19",
+        "PR #42"
+      ],
+      "todo": "Needs a Pictures stream writer; low frequency."
+    },
+    {
+      "id": "pptx_many_large_pictures",
+      "title": "40 MB presentation with 28 pictures and text",
+      "defect": "A large deck that converts normally (19 s, 4 chunks): a positive control for the picture handling.",
+      "sources": [
+        "docs/26 follow-up 2026-11-19"
+      ],
+      "frequency": "2 copies",
+      "todo": "Standard tier: 40 MB is too large for the smoke corpus."
+    }
+  ]
+}

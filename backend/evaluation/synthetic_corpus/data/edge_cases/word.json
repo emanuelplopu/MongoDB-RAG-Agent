@@ -1,0 +1,344 @@
+{
+  "category": "word",
+  "description": "Word documents: binary formats of 1994-2003, files whose content does not match their name, damaged and protected packages.",
+  "cases": [
+    {
+      "id": "docx_plain_control",
+      "title": "Ordinary Word document (control)",
+      "defect": "None: a well-formed .docx with three paragraphs.",
+      "sources": ["control"],
+      "fabricator": "docx_plain",
+      "placement": "akten:korrespondenz",
+      "expect": {"main": {"outcome": ["indexed"]}}
+    },
+    {
+      "id": "doc_word6_95_tiny_text_stream",
+      "title": "Small Word 6/95 document that antiword rejects",
+      "defect": "An OLE2 Word 6/95 .doc of a few kilobytes whose streams live in the mini stream; the text is one cp1252 run between fcMin and fcMac.",
+      "history": "antiword: 'the text stream of this file is too small to handle'; recorded as 'legacy .doc format requires antiword'.",
+      "sources": ["prompt-test F54", "docs/27 §4.2", "PR #39"],
+      "frequency": "about 490 of 570 failing .doc files",
+      "fabricator": "doc_word6",
+      "params": {"extension": ".doc"},
+      "placement": "archiv",
+      "expect": {"main": {"outcome": ["indexed"]}}
+    },
+    {
+      "id": "dot_word_template",
+      "title": "Word 97 template (.dot)",
+      "defect": "The Word binary format under the .dot extension.",
+      "history": "The extension was not supported until 2026-10-23.",
+      "sources": ["docs/26 follow-up 2026-10-23"],
+      "frequency": "2,504",
+      "fabricator": "doc_word6",
+      "params": {"extension": ".dot", "kind": "vollmacht"},
+      "placement": "vorlagen",
+      "expect": {"main": {"outcome": ["indexed"]}}
+    },
+    {
+      "id": "doc_word97_piece_table",
+      "title": "Word 97 document with 8-bit and UTF-16 text pieces",
+      "defect": "A Word 97 binary whose piece table holds one cp1252 piece and one UTF-16 piece; antiword cannot read the minimal container.",
+      "history": "Read by the built-in Word binary reader since PR #39 (9 of 10 samples).",
+      "sources": ["docs/27 §6", "PR #39"],
+      "fabricator": "doc_word97_pieces",
+      "placement": "archiv",
+      "expect": {"main": {"outcome": ["indexed"]}}
+    },
+    {
+      "id": "doc_word97_empty_text",
+      "title": "Word 97 document without text",
+      "defect": "A valid Word 97 binary whose text is two paragraph marks.",
+      "history": "antiword exits 0 with three bytes; reported as 'requires antiword'. 60 empty binaries in the 2026-11-19 audit.",
+      "sources": ["prompt-test F54", "docs/26 follow-up 2026-11-19", "PR #45"],
+      "frequency": "60",
+      "fabricator": "doc_word97_pieces",
+      "params": {"empty": true},
+      "placement": "akten:intern",
+      "expect": {"main": {"outcome": ["empty_file"]}},
+      "known_gaps": [{"role": "main", "outcome": ["no_chunks", "error"], "fixed_by": "PR #45"}]
+    },
+    {
+      "id": "doc_encrypted_fib",
+      "title": "Password-protected Word binary",
+      "defect": "A Word 97 binary with the fEncrypted flag set in its file information block.",
+      "history": "Error 'Encrypted documents are not supported', retried by every retry_errors run.",
+      "sources": ["docs/26 follow-up 2026-11-19", "PR #44"],
+      "frequency": "7",
+      "fabricator": "doc_word97_encrypted",
+      "placement": "akten:intern",
+      "expect": {"main": {"outcome": ["encrypted"], "note": "A countable outcome that retries leave alone."}},
+      "known_gaps": [{"role": "main", "outcome": ["error"], "fixed_by": "PR #44"}]
+    },
+    {
+      "id": "docx_encrypted_package",
+      "title": "Password-protected .docx",
+      "defect": "An OLE2 container with EncryptionInfo and EncryptedPackage streams under a .docx name.",
+      "history": "Generic ConversionError.",
+      "sources": ["docs/26 follow-up 2026-11-19", "PR #44"],
+      "frequency": "3",
+      "fabricator": "ooxml_encrypted",
+      "params": {"extension": ".docx"},
+      "placement": "akten:intern",
+      "expect": {"main": {"outcome": ["encrypted"]}},
+      "known_gaps": [{"role": "main", "outcome": ["error"], "fixed_by": "PR #44"}]
+    },
+    {
+      "id": "doc_named_docx_package",
+      "title": ".doc that is a .docx package",
+      "defect": "A zip container (PK) with a Word package under a .doc name.",
+      "history": "'requires antiword' until the reader dispatched by content.",
+      "sources": ["prompt-test F57", "docs/27 §4.2", "PR #39"],
+      "frequency": "14",
+      "fabricator": "doc_other_content",
+      "params": {"content": "docx"},
+      "expect": {"main": {"outcome": ["indexed"]}}
+    },
+    {
+      "id": "doc_named_rtf",
+      "title": ".doc that is RTF",
+      "defect": "A file starting with '{\\rtf1' under a .doc name.",
+      "history": "'requires antiword'.",
+      "sources": ["prompt-test F57", "docs/27 §4.2", "PR #39"],
+      "frequency": "5",
+      "fabricator": "doc_other_content",
+      "params": {"content": "rtf"},
+      "expect": {"main": {"outcome": ["indexed"], "forbid_text": ["\\rtf1", "\\par"]}}
+    },
+    {
+      "id": "doc_named_html",
+      "title": ".doc that is HTML",
+      "defect": "An HTML page in cp1252 under a .doc name.",
+      "history": "Error before the content dispatch.",
+      "sources": ["docs/27 §4.2", "PR #39"],
+      "frequency": "2",
+      "fabricator": "doc_other_content",
+      "params": {"content": "html"},
+      "expect": {"main": {"outcome": ["indexed"]}}
+    },
+    {
+      "id": "doc_named_plain_text",
+      "title": ".doc that is plain text",
+      "defect": "cp1252 text with CR LF line ends under a .doc name (notes shaped like e-mails).",
+      "history": "Error before the content dispatch.",
+      "sources": ["docs/26 follow-up 2026-11-19", "PR #39"],
+      "frequency": "58 (53 .doc, 5 .wbk)",
+      "fabricator": "doc_other_content",
+      "params": {"content": "text"},
+      "expect": {"main": {"outcome": ["indexed"]}}
+    },
+    {
+      "id": "doc_named_pdf",
+      "title": ".doc that is a PDF",
+      "defect": "PDF bytes under a .doc name.",
+      "history": "Error 'not a Word document and not text'.",
+      "sources": ["docs/26 follow-up 2026-11-19", "PR #44"],
+      "frequency": "3",
+      "fabricator": "doc_other_content",
+      "params": {"content": "pdf"},
+      "expect": {"main": {"outcome": ["indexed"]}},
+      "known_gaps": [{"role": "main", "outcome": ["error"], "fixed_by": "PR #44"}]
+    },
+    {
+      "id": "doc_named_jpeg",
+      "title": ".doc that is a JPEG scan",
+      "defect": "A JPEG image of a text page under a .doc name.",
+      "history": "Error.",
+      "sources": ["docs/26 follow-up 2026-11-19", "PR #44"],
+      "frequency": "3",
+      "fabricator": "doc_other_content",
+      "params": {"content": "jpeg"},
+      "expect": {"main": {"outcome": ["indexed"], "min_probe_recall": 0.5}},
+      "known_gaps": [{"role": "main", "outcome": ["error"], "fixed_by": "PR #44"}]
+    },
+    {
+      "id": "doc_unknown_binary",
+      "title": ".doc of another word processor",
+      "defect": "A binary file that is neither OLE2, zip nor text (here: a WordPerfect magic over noise).",
+      "history": "Decoded to a few stray letters; now an error naming the reason.",
+      "sources": ["docs/27 §4.2", "PR #39"],
+      "fabricator": "doc_other_content",
+      "params": {"content": "garbage"},
+      "expect": {"main": {"outcome": ["error"], "error_contains": "not a Word document"}}
+    },
+    {
+      "id": "docx_named_ole2_word",
+      "title": ".docx that is a Word binary",
+      "defect": "An OLE2 Word binary (D0 CF 11 E0) under a .docx name.",
+      "history": "Docling 'could not load document'.",
+      "sources": ["prompt-test F57", "docs/26 follow-up 2026-11-19", "PR #44"],
+      "frequency": "17",
+      "fabricator": "doc_word6",
+      "params": {"extension": ".docx"},
+      "expect": {"main": {"outcome": ["indexed"]}},
+      "known_gaps": [{"role": "main", "outcome": ["error"], "fixed_by": "PR #44"}]
+    },
+    {
+      "id": "doc_truncated_ole2",
+      "title": "Word binary cut off at 32,768 bytes",
+      "defect": "An OLE2 container whose last sectors are missing.",
+      "history": "Error; the fix names the truncation in the message.",
+      "sources": ["docs/26 follow-up 2026-11-19", "PR #44"],
+      "frequency": "2",
+      "fabricator": "ole_truncated",
+      "placement": "archiv",
+      "expect": {"main": {"outcome": ["error"]}}
+    },
+    {
+      "id": "docx_backslash_member_names",
+      "title": ".docx written by practice-management software with backslashes in its member names",
+      "defect": "A Word package whose zip members are named 'word\\document.xml' instead of 'word/document.xml'. Word opens it, a zip reader finds no parts.",
+      "history": "Docling 'could not load document'; only 'Could not read file' was recorded, the reason was in the worker log.",
+      "sources": ["docs/27 §4.2", "prompt-test F57", "PR #39"],
+      "frequency": "about 500 of 508 failing .docx files",
+      "fabricator": "ooxml_backslash_members",
+      "placement": "akten:kosten",
+      "expect": {"main": {"outcome": ["indexed"]}}
+    },
+    {
+      "id": "docx_picture_only",
+      "title": "Word file that holds only pasted scans",
+      "defect": "A .docx without body text whose pictures are pages of text.",
+      "history": "0 chunks, recorded as no_chunks; 229 such files, about 125 recoverable.",
+      "sources": ["docs/27 §4.3", "PR #39"],
+      "frequency": "229",
+      "fabricator": "docx_pictures_only",
+      "expect": {"main": {"outcome": ["indexed"], "min_probe_recall": 0.5}}
+    },
+    {
+      "id": "docx_heading_plus_pictures",
+      "title": "Word file with one heading above pasted scans",
+      "defect": "A .docx with a single heading line (more than 20 characters) followed by pictures that carry the text.",
+      "history": "The heading made the file count as 'has text', so the pictures were not read; a heading alone gives no chunk.",
+      "sources": ["docs/26 follow-up 2026-11-19", "PR #45"],
+      "frequency": "about 35",
+      "fabricator": "docx_pictures_only",
+      "params": {"heading": true},
+      "expect": {"main": {"outcome": ["indexed"], "min_probe_recall": 0.5}},
+      "known_gaps": [
+        {"role": "main", "outcome": ["no_chunks"], "fixed_by": "PR #45"},
+        {"role": "main", "outcome": ["indexed"], "min_probe_recall": 0.0, "fixed_by": "PR #45", "note": "Indexed with the heading only."}
+      ]
+    },
+    {
+      "id": "docx_pictures_without_text",
+      "title": "Word file of photos without text",
+      "defect": "A .docx whose only content is photos that show no text.",
+      "history": "no_chunks, retried by every retry_no_chunks run.",
+      "sources": ["docs/26 follow-up 2026-11-19", "PR #45"],
+      "frequency": "about 70",
+      "fabricator": "docx_pictures_only",
+      "params": {"photos": true},
+      "expect": {"main": {"outcome": ["empty_file"]}},
+      "known_gaps": [{"role": "main", "outcome": ["no_chunks"], "fixed_by": "PR #45"}]
+    },
+    {
+      "id": "docx_empty",
+      "title": "Word file without content",
+      "defect": "A .docx created by 'New Word document' and never edited.",
+      "history": "no_chunks.",
+      "sources": ["docs/26 follow-up 2026-11-19", "PR #45"],
+      "fabricator": "docx_empty",
+      "placement": "akten:intern",
+      "expect": {"main": {"outcome": ["empty_file"]}},
+      "known_gaps": [{"role": "main", "outcome": ["no_chunks"], "fixed_by": "PR #45"}]
+    },
+    {
+      "id": "docx_truncated_package",
+      "title": "Word package cut off before its end",
+      "defect": "A .docx whose last 40 % are missing, so the zip central directory is gone.",
+      "history": "Error. PR #42 reads the parts that are complete before the cut.",
+      "sources": ["PR #42 notes", "docs/26 follow-up 2026-11-19"],
+      "fabricator": "ooxml_truncated",
+      "params": {"extension": ".docx", "keep": 0.6},
+      "expect": {"main": {"outcome": ["error", "indexed"], "note": "An error naming the truncation, or the recovered text."}}
+    },
+    {
+      "id": "dotx_template",
+      "title": "Word 2007+ template (.dotx)",
+      "defect": "A Word package whose main part has the template content type.",
+      "history": "Not a supported extension until 2026-10-23; a plain renamed copy is rejected as an unknown format.",
+      "sources": ["docs/26 follow-up 2026-10-23"],
+      "frequency": "66",
+      "fabricator": "dotx_template",
+      "placement": "vorlagen",
+      "expect": {"main": {"outcome": ["indexed"]}}
+    },
+    {
+      "id": "rtf_letter",
+      "title": "RTF letter with escaped umlauts",
+      "defect": "RTF with \\ansicpg1252 and \\'xx escapes for every non-ASCII letter.",
+      "history": "Not walked; the generic text path would have stored the raw '{\\rtf1\\ansi…' markup.",
+      "sources": ["docs/26", "docs/26 follow-up 2026-10-23"],
+      "frequency": "7,652",
+      "fabricator": "rtf_letter",
+      "placement": "akten:korrespondenz",
+      "expect": {"main": {"outcome": ["indexed"], "forbid_text": ["\\rtf1", "\\par", "\\'fc"]}}
+    },
+    {
+      "id": "rtf_truncated",
+      "title": "RTF cut off inside its first picture",
+      "defect": "An RTF file of exactly 32,768 bytes that ends inside an embedded picture; no text precedes the cut.",
+      "history": "no_chunks.",
+      "sources": ["docs/26 follow-up 2026-11-19", "PR #45"],
+      "frequency": "1",
+      "fabricator": "rtf_picture_first_truncated",
+      "expect": {"main": {"outcome": ["empty_file"]}},
+      "known_gaps": [{"role": "main", "outcome": ["no_chunks", "error"], "fixed_by": "PR #45"}]
+    },
+    {
+      "id": "doc_word2_binary",
+      "title": "Word 2.x for Windows document",
+      "defect": "A bare file information block starting DB A5, without an OLE2 container (1995/96).",
+      "history": "Read as text with a prefix of formatting bytes.",
+      "sources": ["docs/26 follow-up 2026-11-19", "PR #44"],
+      "frequency": "3",
+      "todo": "Needs a Word 2 file-information-block writer."
+    },
+    {
+      "id": "doc_antiword_invalid_utf8_output",
+      "title": "Word binary for which antiword emits a stray non-UTF-8 byte",
+      "defect": "An OLE2 Word binary whose antiword output is not valid UTF-8.",
+      "history": "UnicodeDecodeError, recorded as error.",
+      "sources": ["docs/26 follow-up 2026-11-19", "PR #44"],
+      "frequency": "11",
+      "todo": "The trigger inside the Word file is not known; needs a sample analysis."
+    },
+    {
+      "id": "doc_text_only_in_pictures",
+      "title": "Word binary whose content is embedded pictures",
+      "defect": "An OLE2 Word binary of faxes or forms pasted as pictures.",
+      "history": "'no text' (antiword exits 0 with nothing).",
+      "sources": ["docs/26 follow-up 2026-11-19", "PR #44"],
+      "frequency": "6 of 66",
+      "todo": "Needs pictures in the Data stream of a Word binary."
+    },
+    {
+      "id": "doc_other_ole_content",
+      "title": ".doc that is another OLE2 application's file",
+      "defect": "An Excel 97 workbook (2.1 MB) or a Works document (streams CONTENTS, SPELLING) under a .doc name.",
+      "history": "Error.",
+      "sources": ["docs/26 follow-up 2026-11-19", "PR #44"],
+      "frequency": "2",
+      "todo": "Low frequency; an Excel 97 (BIFF8) writer is needed for the workbook."
+    },
+    {
+      "id": "docx_empty_list_start",
+      "title": ".docx with an empty list start value",
+      "defect": "A numbering definition whose w:start has an empty value.",
+      "history": "int('') in Docling's Word backend, 'Pipeline SimplePipeline failed'.",
+      "sources": ["docs/26 follow-up 2026-11-19", "PR #44"],
+      "frequency": "4",
+      "todo": "Needs a patched numbering part."
+    },
+    {
+      "id": "plain_text_readers_bypass_hybrid_chunker",
+      "title": "Text readers bypass the structure-aware chunker",
+      "defect": "Any .doc, .rtf, .wbk, .txt, .msg or DOS-era file: the reader returns text without a DoclingDocument.",
+      "history": "1,000-character windows, chunks up to 939 tokens against a 512 budget, e-mail headers only in the first chunk. 44 % of all chunks.",
+      "sources": ["prompt-test F55", "docs/27 §3.4"],
+      "frequency": "44 % of all chunks",
+      "todo": "A chunk-statistics check over the standard tier, not a per-file outcome."
+    }
+  ]
+}

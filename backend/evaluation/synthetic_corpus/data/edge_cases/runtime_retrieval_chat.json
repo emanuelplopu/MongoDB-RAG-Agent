@@ -1,0 +1,145 @@
+{
+  "category": "runtime_retrieval_chat",
+  "description": "Findings that are not a property of one file: run-time behaviour of the ingestion, search quality and chat. They are listed so the registry covers every recorded issue; most need the standard tier (matters with gold answers) or a job-level check.",
+  "cases": [
+    {
+      "id": "stats_and_counters_during_run",
+      "title": "Per-file statistics and job counters while a job runs",
+      "defect": "A long job.",
+      "history": "ingestion_stats and failed_documents were written only at the end (14 hours of statistics lost once); the job counters read 0.",
+      "sources": ["prompt-test F2", "prompt-test F3", "prompt-test F37", "PR #29"],
+      "todo": "Job-level check: compare the job counters with the manifest during an edge run."
+    },
+    {
+      "id": "api_starved_by_in_process_job",
+      "title": "A job started from the UI starves the API",
+      "defect": "A UI-started ingestion job running inside the API process.",
+      "history": "Health-check timeouts, HTTP 504, 45 GB resident memory. UI jobs go to the worker since PR #29; the worker only claimed them after a status-spelling fix in PR #38.",
+      "sources": ["prompt-test F7", "PR #29", "PR #38"],
+      "todo": "Job-level check: health round trips during an edge run started through the API."
+    },
+    {
+      "id": "embedder_degradation",
+      "title": "The embedding server slows down over hours",
+      "defect": "Hours of continuous embedding.",
+      "history": "13,000-16,000 tokens/s fell to 470-760 with one CPU core pinned and the GPU idle; a restart restores it. 50 documents were stored without chunks while it rejected every batch.",
+      "sources": ["prompt-test F29", "prompt-test F47", "docs/27 §4.5", "docs/27 §5", "PR #35", "PR #39"],
+      "todo": "Scale tier: needs hours of load; the zero-chunk outcome needs an injected embedder outage."
+    },
+    {
+      "id": "conversion_worker_lifecycle",
+      "title": "Conversion workers: timeouts, memory, side effects",
+      "defect": "Sixteen long-lived worker processes under heavy scans.",
+      "history": "Timed-out threads kept their slots; workers grew to 5 GB each; a start-up race rewrote profiles.yaml; one kernel out-of-memory kill; 2,092 cancelled files cost 910 slot-hours.",
+      "sources": ["prompt-test F1", "prompt-test F31", "prompt-test F38", "prompt-test F53", "docs/27 §5", "PR #29"],
+      "todo": "Scale tier."
+    },
+    {
+      "id": "load_and_thermal_limits",
+      "title": "Host load, clock cap and load profiles",
+      "defect": "Sixteen concurrent conversions on the mini PC.",
+      "history": "100 % CPU at 92-94 °C for four days; load profiles and the CPU clock cap came with PR #30.",
+      "sources": ["prompt-test F49", "prompt-test F52", "PR #30"],
+      "todo": "Host-level; measured by the telemetry of bench-ingest."
+    },
+    {
+      "id": "job_bookkeeping_costs",
+      "title": "Job document growth, missing indexes, ETA swings",
+      "defect": "A long job on the API runner.",
+      "history": "A 13.5 MB job document rewritten per update (47,000 write conflicts, 4.6 s searches); lookups without indexes at 0.8 s each; the ETA swung from 5 to 291 days.",
+      "sources": ["docs/27 §5", "prompt-test F42", "PR #39"],
+      "todo": "Scale tier."
+    },
+    {
+      "id": "rrf_tie_and_candidate_window",
+      "title": "Exact sentences lose to vector hits",
+      "defect": "A query that is an exact sentence of one document.",
+      "history": "Hybrid rank 1 was 0.22 against 0.79 for text search alone: every fusion tie went to the vector hit, and the vector stage asked for 100 candidates whatever the limit. After PR #39: 0.62.",
+      "sources": ["docs/27 §7.3", "docs/27 §7.4", "docs/27 §7.7", "PR #39"],
+      "frequency": "130 exact and 106 question probes",
+      "todo": "One probe is in retrieval_probe_letter; the rate needs the standard tier with near-duplicate mass around every answer."
+    },
+    {
+      "id": "negatives_never_declined",
+      "title": "Queries without an answer still return ten results",
+      "defect": "An invented identifier, an invented party, an off-topic question.",
+      "history": "Ten results on every endpoint; vector scores of 0.80-0.91 overlap those of real questions. Chat declined 9 of 12 and padded 3 with unrelated material.",
+      "sources": ["docs/27 §7.3", "docs/27 §7.7"],
+      "frequency": "32 of 32",
+      "todo": "Two probes are in retrieval_probe_letter; a calibrated floor needs the standard tier."
+    },
+    {
+      "id": "identifier_spelling_variants",
+      "title": "Case numbers and register numbers in other spellings",
+      "defect": "A case number typed without the space before its check letter; leading zeros and upper-case register letters; a land-register journal number; an OCR spelling with the slash lost; statute citations whose number tokens match elsewhere.",
+      "history": "The document was absent from the top 10 or another matter's answer came back. Spacing variants and statute citations are handled since PR #29 and PR #32; the e-filing spellings are open.",
+      "sources": ["prompt-test F17", "prompt-test F34", "prompt-test F48", "docs/04 'Identifier Queries'", "docs/27 §8 item 5", "PR #29", "PR #32"],
+      "todo": "Standard tier: identifiers must be printed in several spellings across generated court documents."
+    },
+    {
+      "id": "long_and_statute_questions",
+      "title": "Long questions and questions around a statute citation",
+      "defect": "A query of more than about 20 distinct terms; a 26-word question around '§ 23 UrhG'.",
+      "history": "HTTP 500 'maxClauseCount', chat silently vector-only; then HTTP 400 'Query too long' until the remainder clause was bounded.",
+      "sources": ["prompt-test F28", "prompt-test F56", "docs/27 §7.7", "PR #34", "PR #40"],
+      "todo": "One probe is in retrieval_probe_letter."
+    },
+    {
+      "id": "title_path_and_matter_lookup",
+      "title": "Queries that name a title, a file or a matter",
+      "defect": "A document title or file name that the body does not repeat; a matter code that exists only as a folder name; a request to list the fee notes of one matter.",
+      "history": "Not found, or a sibling summarised instead; matter codes in the top 10 for 4 of 12; folder listings returned 4 of 22 documents.",
+      "sources": ["prompt-test F5", "docs/27 §7.2", "docs/27 §7.7"],
+      "frequency": "8 of 12 matter codes missed",
+      "todo": "One probe is in retrieval_probe_letter; listings need the standard tier."
+    },
+    {
+      "id": "result_list_quality",
+      "title": "Copies, fragments and placeholders in result lists",
+      "defect": "A query whose answer exists in several copies; a one-word generic query.",
+      "history": "448 of 642 hybrid lists repeated a text; 4.7 of 10 results were chunks under 60 characters; placeholder documents appeared in lists.",
+      "sources": ["docs/27 §7.3", "docs/27 §7.7", "PR #39"],
+      "todo": "Standard tier: measured over all gold questions."
+    },
+    {
+      "id": "language_matching_limits",
+      "title": "German compounds, inflections, transliteration, typos",
+      "defect": "A compound or inflected form more than two edits from the indexed form; umlauts typed as ae/oe/ue; two typing errors.",
+      "history": "Typos and transliteration cost little (the fuzzy stage absorbs them); compounds and inflections are missed.",
+      "sources": ["docs/27 §7.2", "docs/27 §8"],
+      "todo": "Standard tier: query variants are generated from gold questions."
+    },
+    {
+      "id": "search_under_load",
+      "title": "Search latency and rate limits while ingestion runs",
+      "defect": "Search requests while ingestion embeds on the same server; more than 30 searches per minute from one address.",
+      "history": "7-30 s, HTTP 504 at 30 s, whole probe rounds lost; HTTP 429 for LAN users who share the gateway's address.",
+      "sources": ["prompt-test F14", "prompt-test F18", "prompt-test F27", "prompt-test F29", "PR #29"],
+      "todo": "Scale tier: a load scenario."
+    },
+    {
+      "id": "no_scoping_metadata",
+      "title": "No page, type, date or matter fields on chunks",
+      "defect": "A query scoped to a matter, a document type or a period; an answer that needs a page citation.",
+      "history": "Chunks carry no such fields and no filter exists.",
+      "sources": ["docs/27 §3.4"],
+      "todo": "Feature gap; the manifest records matter, type and date of every generated file so a later check can use them."
+    },
+    {
+      "id": "chat_answer_quality",
+      "title": "Chat: absence claims, entity mix-ups, multi-document questions",
+      "defect": "An answer value in a later or small chunk; several same-titled documents; a question that needs two documents of one matter.",
+      "history": "'Not mentioned' although the document states it (19 rounds); values from another document under one citation (17 rounds); two-document questions judged correct for 4 of 10.",
+      "sources": ["prompt-test F20", "prompt-test F22", "docs/27 §7.5", "docs/27 §7.7"],
+      "todo": "Standard tier: gold questions from the case ledgers."
+    },
+    {
+      "id": "chat_runtime_behaviour",
+      "title": "Chat: timeouts, fallbacks, latency",
+      "defect": "A multi-step request beyond 300 s; a German question with no sources; a failed sub-task with dependents.",
+      "history": "HTTP 504 while the agent run continued; an English query plan pasted into a German answer; 'circular dependency' after a failed task; about 50 s per question.",
+      "sources": ["prompt-test F11", "prompt-test F24", "prompt-test F45", "prompt-test F50", "docs/27 §7.5"],
+      "todo": "Covered by bench-chat on the standard tier."
+    }
+  ]
+}

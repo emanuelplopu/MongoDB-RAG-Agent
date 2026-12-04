@@ -1,0 +1,178 @@
+{
+  "category": "discovery",
+  "description": "Which files the pipeline must not treat as documents, and job-lifecycle rules about which files a run picks up.",
+  "cases": [
+    {
+      "id": "office_owner_lock_file",
+      "title": "Word owner file (~$ lock file) next to its document",
+      "defect": "A 162-byte file named '~$' plus the document name minus its first two characters, with the same extension as the document; it holds the user name of whoever had the document open.",
+      "history": "Queued and read as a document; ended as a failed file ('legacy .doc format requires antiword', 'Could not read file').",
+      "sources": [
+        "prompt-test F54",
+        "docs/27 §4.2",
+        "PR #39"
+      ],
+      "frequency": "724 of 1,980 read errors of the real corpus",
+      "fabricator": "office_lock_file",
+      "placement": "akten:schriftsatz",
+      "expect": {
+        "main": {
+          "outcome": [
+            "not_discovered"
+          ]
+        },
+        "control": {
+          "outcome": [
+            "indexed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "owner_content_without_prefix",
+      "title": "Owner-file content under an ordinary document name",
+      "defect": "The 162 bytes of an owner file under a normal .docx name (the '~$' prefix was lost in a copy).",
+      "history": "One was stored as a string of user and font names, one ended as an error.",
+      "sources": [
+        "docs/26 follow-up 2026-11-19",
+        "PR #44"
+      ],
+      "frequency": "2",
+      "fabricator": "owner_content_plain_name",
+      "placement": "akten:intern",
+      "expect": {
+        "main": {
+          "outcome": [
+            "empty_file"
+          ],
+          "note": "An empty document, never retried."
+        }
+      },
+      "known_gaps": [
+        {
+          "role": "main",
+          "outcome": [
+            "error",
+            "no_chunks"
+          ],
+          "fixed_by": "PR #44 with PR #45",
+          "note": "PR #44 recognises the owner content, PR #45 records it as empty_file."
+        }
+      ]
+    },
+    {
+      "id": "appledouble_fork",
+      "title": "macOS resource fork (._name) beside a copied file",
+      "defect": "A file named '._' plus the document name, starting with the AppleDouble magic 00 05 16 07, carrying the document's extension.",
+      "history": "Counted in the census of its extension; 11 media failure records were forks.",
+      "sources": [
+        "docs/26 follow-up 2026-10-23",
+        "docs/27 §2"
+      ],
+      "frequency": "2,535 sidecar names (._ and ~$ together)",
+      "fabricator": "appledouble_fork",
+      "placement": "akten:gericht",
+      "expect": {
+        "main": {
+          "outcome": [
+            "not_discovered"
+          ]
+        },
+        "control": {
+          "outcome": [
+            "indexed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "unsupported_extensions",
+      "title": "Files of types the pipeline does not read",
+      "defect": "Thumbs.db, .lnk, .zip (with a text file inside), ERV transfer records (.dat), Dragon dictation containers (.dra), saved-page scripts (.herunterladen), desktop.ini, .opus, .odt, .pst. Each carries text or a probe value that must not reach the index.",
+      "history": "Not walked, by design. Readers for .zip, .pst, .odt/.ods, .heic and .opus are on the backlog; .dra holds dictation whose text is in the neighbouring Word file.",
+      "sources": [
+        "docs/26",
+        "docs/27 §2",
+        "docs/27 §8 item 6"
+      ],
+      "frequency": ".dat 5,503; .db 2,368; .dra 1,882; .zip 144; 12,951 unsupported files in total",
+      "fabricator": "unsupported_files",
+      "placement": "akten:ablage",
+      "expect": {
+        "main": {
+          "outcome": [
+            "not_discovered"
+          ]
+        }
+      }
+    },
+    {
+      "id": "files_added_or_moved_after_scan",
+      "title": "Files created, moved or deleted after the last scan",
+      "defect": "A file added after the run, or an indexed file that was renamed, moved or deleted.",
+      "history": "New files were not indexed and stale documents stayed: 581 new and 796 stale after three days.",
+      "sources": [
+        "docs/27 §2"
+      ],
+      "frequency": "581 new, 796 stale after three days",
+      "todo": "Needs a second ingestion run over a changed tree (a scenario of the scale tier, not a file property)."
+    },
+    {
+      "id": "resume_requeues_known_failures",
+      "title": "A resumed job re-processes the files that already failed",
+      "defect": "A job resumed after a restart while it holds earlier timeouts or files without chunks.",
+      "history": "Every failed file was new again: 553 timeouts on 451 files and 697 no-chunk files in four hours.",
+      "sources": [
+        "prompt-test F23",
+        "docs/04 'Resume without redoing failures'",
+        "PR #29"
+      ],
+      "todo": "Job-lifecycle scenario: needs a resume of a run over this corpus, then a count of repeated attempts."
+    },
+    {
+      "id": "retry_skips_path_with_other_open_record",
+      "title": "A retry skips a file that has a second open failure record of another type",
+      "defect": "A file with two unresolved failure records of different types, for example image_only_pdf plus an older no_chunks.",
+      "history": "Skipped by the retry: 55 of 1,742 files.",
+      "sources": [
+        "ingestion-watch notes 2026-11-19"
+      ],
+      "frequency": "55 of 1,742",
+      "todo": "Job-lifecycle scenario: needs seeded failure records and a retry run."
+    },
+    {
+      "id": "new_job_redoes_all_failures",
+      "title": "A retry started as a new job repeats every failure",
+      "defect": "A retry run started as a new job on a database without a file registry.",
+      "history": "The failure skip is keyed by job id, so a new job redoes all failures; the workaround was to re-queue the finished job with retry flags.",
+      "sources": [
+        "ingestion-watch notes 2026-11-11"
+      ],
+      "todo": "Job-lifecycle scenario."
+    },
+    {
+      "id": "purged_placeholder_reattempted",
+      "title": "Files of purged placeholder documents are processed again",
+      "defect": "A file whose placeholder document was purged; its failure record carries no job id.",
+      "history": "Re-attempted by the next resume regardless of retry flags: 11,490 new no_chunks rows from about 8,700 files.",
+      "sources": [
+        "ingestion-watch notes 2026-11-19"
+      ],
+      "frequency": "about 8,700 files",
+      "todo": "Job-lifecycle scenario: needs a purge followed by a resume."
+    },
+    {
+      "id": "hang_suspect_prerecorded",
+      "title": "Files blamed for a hang another file caused",
+      "defect": "Any file that happened to be the last one the activity tracker saw while another file's chunking froze the API.",
+      "history": "778 GIF and 13 PowerPoint files were pre-recorded as hang suspects; the cause was one spreadsheet.",
+      "sources": [
+        "GIF retry notes 2026-11-19",
+        "PR #42 notes",
+        "PR #37"
+      ],
+      "frequency": "778 .gif and 13 .pptx",
+      "todo": "Runtime attribution; the spreadsheet itself is entry xlsx_huge_table_chunker_hang."
+    }
+  ]
+}
