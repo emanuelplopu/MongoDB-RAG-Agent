@@ -286,7 +286,12 @@ async def test_save_ingestion_stats_resolves_the_open_rows_of_a_file_without_tex
         "/m/Fotos/IMG_1.jpg", "/m/Attachements/ATT00001.htm", "/m/Akten/Beilage 1.pdf", "/m/Akten/Brief.docx",
     ]
     assert [q["file_path"] for q, _, _ in failed.upserts] == ["/m/Akten/Beilage 1.pdf"], "only the failure gets a row"
-    by_resolution = {u["$set"]["resolution"]: q["file_path"]["$in"] for q, u in failed.resolutions}
+    # A failure also closes the file's open rows of other error types, one update per file
+    closed = [(q["file_path"], u["$set"]["resolution"]) for q, u in failed.resolutions if isinstance(q["file_path"], str)]
+    assert closed == [("/m/Akten/Beilage 1.pdf", "a later attempt ended as no_chunks")]
+    by_resolution = {
+        u["$set"]["resolution"]: q["file_path"]["$in"] for q, u in failed.resolutions if isinstance(q["file_path"], dict)
+    }
     assert by_resolution == {
         "a later attempt indexed the file": ["/m/Akten/Brief.docx"],
         "a later attempt found no text in the file": ["/m/Attachements/ATT00001.htm", "/m/Fotos/IMG_1.jpg"],
