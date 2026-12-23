@@ -1,51 +1,23 @@
-active_profile: default
+active_profile: diejuristin
 profiles:
-  default:
-    name: Default
-    description: Default project profile using the standard documents folder
+  diejuristin:
+    name: Die Juristin
+    description: Kanzlei Fischerlehner (diejuristin.at) knowledge base
     documents_folders:
-    - /app/documents
-    database: rag_db
+    - /app/mounts/diejuristin
+    database: rag_diejuristin
     collection_documents: documents
     collection_chunks: chunks
     vector_index: vector_index
     text_index: text_index
     cloud_sources: []
-  parhelion:
-    name: Parhelion Energy
-    description: Parhelion Energy knowledge base
+  synthetic-kanzlei:
+    name: Synthetic Kanzlei (Test)
+    description: Generated Austrian law-firm test corpus kanzlei_v1 (fictional, for
+      benchmarks)
     documents_folders:
-    - /app/mounts/parhelion-energy
-    database: rag_parhelion
-    collection_documents: documents
-    collection_chunks: chunks
-    vector_index: vector_index
-    text_index: text_index
-    airbyte:
-      default_sync_mode: incremental
-      default_schedule_type: manual
-    cloud_sources: []
-  parhelion-full:
-    name: Manu-Primary-GDrive
-    description: Parhelion Energy knowledge base with Google Drive documents
-    documents_folders:
-    - /app/mounts/gdrive-root
-    database: gdrive-behova-root
-    collection_documents: documents
-    collection_chunks: chunks
-    vector_index: vector_index
-    text_index: text_index
-    airbyte:
-      default_sync_mode: incremental
-      default_schedule_type: scheduled
-      default_schedule_cron: 0 */6 * * *
-    cloud_sources: []
-  test-law:
-    name: Test Law
-    description: Test law documents from D:/Test_data
-    documents_folders:
-    - /app/mounts/test-law
-    database: rag_test_law
+    - /app/mounts/synthetic-kanzlei
+    database: rag_synth_kanzlei_v1
     collection_documents: documents
     collection_chunks: chunks
     vector_index: vector_index
