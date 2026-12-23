@@ -1,3 +1,4 @@
+import { FleetGroup, useFleetHistory } from './FleetHistory'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -169,6 +170,8 @@ export default function Layout() {
     deleteSelected,
     moveSelectedToFolder,
   } = useChatSidebar()
+  const fleetThreads = useFleetHistory(tenant.id === 'quellex' && isAuthenticated ? user?.id : undefined)
+
 
   // Persist sidebar collapsed state
   useEffect(() => {
@@ -600,6 +603,10 @@ export default function Layout() {
             {t('sidebar.newProject')}
           </button>
         )}
+
+        {!isSelectMode && <FleetGroup rows={filterSessions(fleetThreads)} selected={currentSession?.id}
+          collapsed={collapsedFolders.has('fleet-ask')} onToggle={() => toggleFolder('fleet-ask')}
+          onOpen={id => { setSidebarOpen(false); void handleSelectSession(id) }} />}
 
         {/* Folder List */}
         <div className="mt-1 space-y-1">

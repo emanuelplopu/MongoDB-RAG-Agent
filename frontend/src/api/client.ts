@@ -1217,6 +1217,9 @@ export interface SessionStats {
 }
 
 export interface ChatSession {
+  user_id?: string
+  read_only?: boolean
+  fleet_state?: string
   id: string
   title: string
   folder_id?: string

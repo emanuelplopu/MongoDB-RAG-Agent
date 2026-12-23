@@ -1,3 +1,4 @@
+import { FleetTranscript } from '../components/FleetHistory'
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -361,7 +362,7 @@ export default function ChatPage() {
 
   // Send message (core logic, can be called directly or via form submit)
   const sendMessage = useCallback(async (messageText: string, messageAtts?: AttachmentInfo[]) => {
-    if (!messageText.trim() || isLoading) return
+    if (currentSession?.read_only || !messageText.trim() || isLoading) return
 
     // Create session if needed
     let session = currentSession
@@ -656,6 +657,11 @@ export default function ChatPage() {
     // Resend the last user message
     sendMessage(lastUserMessage.content, lastUserMessage.attachments)
   }, [currentSession, isLoading, setCurrentSession, sendMessage])
+
+  if (currentSession?.read_only) {
+    if (!user || currentSession.user_id !== user.id) return null
+    return <FleetTranscript key={currentSession.id} session={currentSession} />
+  }
 
   // Check if last message was from assistant (for showing regenerate button)
   const canRegenerate = currentSession?.messages && 
