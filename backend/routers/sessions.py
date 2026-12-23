@@ -21,7 +21,13 @@ from backend.services.activity_logger import ActivityLogger
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter()
+def protect_fleet_history(request: Request) -> None:
+    """Fleet IDs belong to a read-only collection outside the editable sessions API."""
+    if request.method not in ("GET", "HEAD") and request.path_params.get("session_id", "").startswith("fleet-"):
+        raise HTTPException(status_code=403, detail="Fleet Ask history is read-only")
+
+
+router = APIRouter(dependencies=[Depends(protect_fleet_history)])
 
 
 # ============== Model Pricing Data (per 1M tokens) ==============
@@ -267,6 +273,8 @@ class ChatSession(BaseModel):
     """Chat session with folder support."""
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     title: str = "New Chat"
+    read_only: bool = False
+    fleet_state: Optional[str] = None
     folder_id: Optional[str] = None
     user_id: Optional[str] = None  # Owner of the session
     model: str = Field(default_factory=lambda: settings.llm_model)
@@ -371,6 +379,39 @@ async def get_sessions_collection(request: Request):
 async def get_folders_collection(request: Request):
     """Get folders collection."""
     return request.app.state.db.db["chat_folders"]
+
+
+async def fleet_history(request: Request, user: Optional[UserResponse], thread: Optional[str] = None):
+    """Project the authenticated owner's Fleet turns into the shared chat response format."""
+    if not user or not user.is_active or settings.tenant_id != "quellex" or not settings.require_auth:
+        raise HTTPException(status_code=404, detail="Session not found")
+    # Fleet history is independent of the global document search profile. No
+    # mutable chat or bulk endpoint has a reference to this collection.
+    turns = request.app.state.db.client["rag_fleet_historian_6552"]["fleet_ask_turns"]
+    query = {"user_id":user.id, "profile":"fleet-historian-6552"}
+    if thread:
+        query["thread"] = thread
+    projection = {"thread":1, "created_at":1, "updated_at":1, "state":1, "title":1}
+    if thread:
+        projection["messages"] = 1
+    grouped = {}
+    async for row in turns.find(query, projection).sort([("thread",1),("created_at",1)]):
+        key = row["thread"]
+        if key not in grouped:
+            grouped[key] = ChatSession(id=key, title=row["title"], user_id=user.id,
+                model="ollama/gemma4:12b", profile="fleet-historian-6552", read_only=True,
+                created_at=row["created_at"], updated_at=row["updated_at"])
+        session = grouped[key]
+        session.updated_at = max(row["updated_at"],session.updated_at)
+        session.fleet_state = row["state"]
+        session.stats.total_messages += 2 if row["state"] == "done" else 1
+        if thread:
+            session.messages.extend(Message(**message) for message in row["messages"])
+    if thread:
+        if thread not in grouped:
+            raise HTTPException(status_code=404, detail="Session not found")
+        return grouped[thread]
+    return SessionListResponse(sessions=sorted(grouped.values(), key=lambda s: s.updated_at, reverse=True), folders=[])
 
 
 # ============== Folder Endpoints ==============
@@ -493,9 +534,11 @@ async def list_sessions(
     
     By default, archived sessions are excluded. Pass include_archived=true to include them.
     """
+    if folder_id == "fleet-ask":
+        return await fleet_history(request, user)
     sessions_collection = await get_sessions_collection(request)
     folders_collection = await get_folders_collection(request)
-    
+
     # Get sessions - filter by user
     query = {}
     if user:
@@ -574,6 +617,8 @@ async def get_session(
     user: Optional[UserResponse] = Depends(get_current_user)
 ):
     """Get a chat session with full message history."""
+    if session_id.startswith("fleet-"):
+        return await fleet_history(request, user, session_id)
     collection = await get_sessions_collection(request)
     
     # Check ownership
