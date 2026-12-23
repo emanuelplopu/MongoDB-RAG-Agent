@@ -6,12 +6,18 @@
     both with the same metric, so Internet traffic and the replies to clients on routed
     customer subnets leave through whichever adapter Windows happens to pick. This script
     pins the policy described in docs/21-LAN_ACCESS.md ("Two uplinks"):
-      * -InternetInterface gets the lower interface metric and therefore the default
-        route: Windows Update, docker pulls, Ollama / model downloads.
-      * -LanInterface gets the higher metric plus one persistent static route per
-        -RoutedSubnets entry via the LAN's own router, so clients on those subnets are
-        reached through the customer LAN. If that uplink goes down the LAN default route
-        takes over automatically.
+      * -LanInterface (the customer LAN) gets metric 50 and therefore the default
+        route: remote access (AnyDesk, Tailscale), updates, everything that cannot be
+        pinned to an adapter uses the stable office line. It also gets one persistent
+        static route per -RoutedSubnets entry via the LAN's own router, so clients on
+        those subnets are reached through the customer LAN.
+      * -InternetInterface (the separate mobile / debug uplink) gets metric 60 and is
+        the standby. Switch-DefaultUplink.ps1 -Via Internet makes it the default route
+        for the duration of a big download (Ollama models, docker pulls); -Via Lan
+        restores this state. Since 2026-11-11; before that the Internet uplink was the
+        default (metric 10), which cost the remote access a reconnect on every WAN blip.
+      * If the default-route uplink goes down the other one's default route takes
+        over automatically (programs bound to the lowest-metric adapter do not follow).
       * The "<App> LAN - Gateway *" firewall rules created by Configure-LanAccess.ps1
         accept the routed subnets in addition to LocalSubnet.
     Idempotent: re-run after adapters, gateways or subnets change, and after
@@ -25,11 +31,12 @@
 .PARAMETER LanGateway
     Router address on the customer LAN. Default: the adapter's IPv4 default gateway (DHCP).
 .PARAMETER InternetInterface
-    Adapter alias of the uplink that should carry the default route (downloads, updates).
+    Adapter alias of the separate Internet uplink (standby; big downloads on demand).
 .PARAMETER LanMetric
-    Interface metric for the customer LAN (default 50).
+    Interface metric for the customer LAN (default 50; the lower metric wins).
 .PARAMETER InternetMetric
-    Interface metric for the Internet uplink (default 10; the lower metric wins).
+    Interface metric for the Internet uplink (default 60 = standby; pass 10 to make it the
+    default route, which is what Switch-DefaultUplink.ps1 -Via Internet does temporarily).
 .PARAMETER Tenant
     Firewall rule set to widen (quellex / recallhub); default from the tray config.
 .PARAMETER Remove
@@ -50,7 +57,7 @@ param(
     [string]$LanGateway = "",
     [Parameter(Mandatory = $true)][string]$InternetInterface,
     [ValidateRange(1, 9999)][int]$LanMetric = 50,
-    [ValidateRange(1, 9999)][int]$InternetMetric = 10,
+    [ValidateRange(1, 9999)][int]$InternetMetric = 60,
     [ValidateSet("", "recallhub", "quellex")][string]$Tenant = "",
     [switch]$Remove,
     [switch]$DryRun,
@@ -175,6 +182,18 @@ function Set-UplinkMetric($uplink, [int]$metric) {
             $alias = $uplink.Alias
             Invoke-Change "set metric $metric on '$alias' (was $($uplink.Metric), $($uplink.Automatic.ToLower()))" {
                 Set-NetIPInterface -InterfaceAlias $alias -AddressFamily IPv4 -InterfaceMetric $metric
+            }
+        }
+        # The DHCP client gives the default route a route metric equal to the interface
+        # metric of that moment and leaves it alone afterwards (effective metric = route +
+        # interface), so without this the old order survives until the next lease renewal.
+        $alias = $uplink.Alias
+        if ($Remove) { return }
+        $stale = @(Get-NetRoute -InterfaceAlias $alias -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue |
+            Where-Object { $_.RouteMetric -ne $metric })
+        foreach ($r in $stale) {
+            Invoke-Change "set route metric $metric on the default route of '$alias' (was $($r.RouteMetric))" {
+                $r | Set-NetRoute -RouteMetric $metric
             }
         }
     }
