@@ -1,0 +1,36 @@
+active_profile: diejuristin
+profiles:
+  diejuristin:
+    name: Die Juristin
+    description: Kanzlei Fischerlehner (diejuristin.at) knowledge base
+    documents_folders:
+    - /app/mounts/diejuristin
+    database: rag_diejuristin
+    collection_documents: documents
+    collection_chunks: chunks
+    vector_index: vector_index
+    text_index: text_index
+    cloud_sources: []
+  synthetic-kanzlei:
+    name: Synthetic Kanzlei (Test)
+    description: Generated Austrian law-firm test corpus kanzlei_v1 (fictional, for
+      benchmarks)
+    documents_folders:
+    - /app/mounts/synthetic-kanzlei
+    database: rag_synth_kanzlei_v1
+    collection_documents: documents
+    collection_chunks: chunks
+    vector_index: vector_index
+    text_index: text_index
+    cloud_sources: []
+  test_profile:
+    name: Test Profile
+    description: A test profile
+    documents_folders:
+    - ./test_docs
+    database: rag_test_profile
+    collection_documents: documents
+    collection_chunks: chunks
+    vector_index: vector_index
+    text_index: text_index
+    cloud_sources: []

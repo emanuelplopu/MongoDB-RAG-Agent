@@ -56,6 +56,7 @@ other PC  --https://quellex.local-->  Windows host
 | Name announcer | `installer/tray-app/LanNameAdvertiser.cs`, `network` section of `%LocalAppData%\RecallHub\config.json` | Written by `installer/scripts/Write-TrayConfig.ps1` |
 | Firewall | `installer/scripts/Configure-LanAccess.ps1` | Run once as Administrator (INSTALL.ps1 does it when elevated) |
 | Uplinks | `installer/scripts/Configure-Uplinks.ps1` | Server with two adapters: interface metrics, static routes for routed customer subnets, firewall scope (see "Two uplinks and routed customer networks") |
+| Default route | `installer/scripts/Switch-DefaultUplink.ps1` | Which uplink carries Internet traffic: the customer LAN normally, the separate Internet uplink only while a big download runs (see "Which uplink carries the default route") |
 | Certificate | `installer/scripts/Export-LanCertificate.ps1` (tray menu *Network → Create trust package...*) | Builds the trust package (certificate, fingerprint-pinned Windows installer, Apple profile, README) for a share |
 
 ## Setting it up
@@ -168,17 +169,20 @@ The server at Die Juristin (2026-10-15) is the reference case: the customer's
 wired network is `192.168.43.0/24` (DHCP domain `diejuristin`, router
 `192.168.43.1`, DNS = Pi-hole v6 at `192.168.43.202`), a second customer subnet
 `192.168.44.0/24` sits behind the same router, and a separate TCL router on
-`192.168.1.0/24` is the debug / download uplink (Ollama models, docker pulls,
-updates). Three things break in that layout, none of them inside the containers:
+`192.168.1.0/24` (a Magenta mobile line, Windows profile `TCL-TNRZ`, adapter
+`Ethernet 2`) is the separate debug / download uplink. In Windows Settings the
+office LAN shows up as profile `Network 2` on adapter `Ethernet`; tell the two
+apart by address (`192.168.43.x` office, `192.168.1.x` TCL), not by name. Three
+things break in that layout, none of them inside the containers:
 
 1. **Routing.** Both DHCP adapters get a default route with the same metric, so
    Windows picks one of them for everything that is not on-link, including the
    path to `192.168.44.0/24` (`Find-NetRoute -RemoteIPAddress 192.168.44.10`
    named the TCL uplink). `installer/scripts/Configure-Uplinks.ps1` pins the
-   policy: the Internet uplink gets metric 10 and therefore the default route,
-   the customer LAN gets metric 50 plus one persistent route per routed subnet
-   via the LAN router, and the `Quellex LAN - Gateway *` firewall rules accept
-   those subnets:
+   policy: the customer LAN gets metric 50 plus one persistent route per routed
+   subnet via the LAN router, the separate Internet uplink gets metric 60 (on
+   standby, see "Which uplink carries the default route" below), and the
+   `Quellex LAN - Gateway *` firewall rules accept those subnets:
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File installer\scripts\Configure-Uplinks.ps1 -LanInterface Ethernet -RoutedSubnets 192.168.44.0/24 -InternetInterface "Ethernet 2"
@@ -187,8 +191,10 @@ updates). Three things break in that layout, none of them inside the containers:
    `-DryRun` prints the current and the planned state without elevation,
    `-Remove` restores automatic metrics and deletes the routes. Re-run it after
    `Configure-LanAccess.ps1` (which recreates its rules with `LocalSubnet` only)
-   and whenever adapters or subnets change. If the download uplink goes down,
-   the LAN's own default route takes over by itself.
+   and whenever adapters or subnets change. Whichever uplink holds the default
+   route, the other one's default route takes over by itself when the first
+   goes down (dead-gateway detection); programs that bind themselves to the
+   lowest-metric adapter, Tailscale among them, do not follow that failover.
 2. **Firewall scope.** `Configure-LanAccess.ps1` allows `LocalSubnet` only, so a
    client on a routed subnet is dropped by Windows Firewall even when the name
    resolves. `Configure-Uplinks.ps1` widens the two gateway rules;
@@ -212,6 +218,71 @@ updates). Three things break in that layout, none of them inside the containers:
      valid.
    - Clients on the debug subnet keep using mDNS: the TCL router answers
      NXDOMAIN and Windows falls through to the tray app.
+
+### Which uplink carries the default route
+
+Decided 2026-11-11 for the reference server, after the remote-access drops of
+late October were traced to the mobile uplink: **the customer LAN carries the
+default route; the separate Internet uplink is a standby that is switched in
+by hand for big downloads.**
+
+Why not the other way round, as the first version of this section had it:
+
+- The mobile line is the worse line for everything interactive. A 24-hour
+  probe (2026-11-01/02, every 2 s) counted 104 WAN outages on it (2,656 s down,
+  longest 90 s) against one 4-second blip on the office line; while it is down
+  its router answers every DNS name with its own address. Measured on
+  2026-11-11 it also delivers 0.43 MB/s down against 5.6 MB/s on the office
+  line. Every outage resets AnyDesk's relay session and, until the metric
+  change, took Tailscale down with it (`tailscaled` binds to the lowest-metric
+  default adapter and ignores Windows' dead-gateway failover).
+- AnyDesk cannot be pinned to an adapter. It has no interface setting (its
+  documentation covers ports and proxies only), the service process holds the
+  relay connection, and it talks to a rotating pool of servers: the trace on
+  the reference server showed 75 distinct relay and boot addresses in 27
+  different /24 networks, plus peer addresses during sessions. Static routes
+  per destination or socket-injection tools are therefore not an option; the
+  default route is the only lever.
+- Big downloads (Ollama model pulls, docker pulls, offline packages) are the
+  one reason to keep the mobile line: they should not saturate the office's
+  shared Internet line. They are only ever started by an operator, so they can
+  be moved explicitly, and tools with an interface option need no switch at
+  all (`curl --interface 192.168.1.235`). Note that such a pull is about ten
+  times slower on the mobile line; the switch spares the office, it does not
+  speed anything up.
+
+The switch is `installer/scripts/Switch-DefaultUplink.ps1` (self-elevates, only
+touches the two IPv4 interface metrics, transcript in
+`%ProgramData%\uplink-switch.log`):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File installer\scripts\Switch-DefaultUplink.ps1 -Status
+powershell -ExecutionPolicy Bypass -File installer\scripts\Switch-DefaultUplink.ps1 -Via Internet   # before: ollama pull ..., docker pull ...
+powershell -ExecutionPolicy Bypass -File installer\scripts\Switch-DefaultUplink.ps1 -Via Lan        # afterwards (the normal state)
+```
+
+`-Via Lan` sets the customer LAN to metric 50 and the Internet uplink to 60,
+`-Via Internet` sets the Internet uplink to 10. Both scripts also copy the new
+interface metric onto the adapter's active default route: the DHCP client gives
+that route a route metric equal to the interface metric of the moment the lease
+was taken and never updates it (the effective metric is route plus interface),
+so changing the interface metric alone leaves the old order in place until the
+next lease renewal (`route print -4 0.0.0.0` shows the effective values; on the
+reference server the first attempt left TCL at 70 against the office line's
+100). The change applies at once
+without a reboot; AnyDesk follows on its next relay reconnect (within a minute
+or two), Tailscale after `tailscale down` / `tailscale up` or a service restart.
+`Configure-Uplinks.ps1` defaults to the same standby metric (60), so re-running
+it after `Configure-LanAccess.ps1` does not flip the default route back to the
+mobile line. Two caveats:
+
+- Only the mobile line has IPv6, and Windows prefers IPv6 when a destination
+  offers it, so IPv6-capable services (most large CDNs, the Claude desktop app)
+  keep leaving through the mobile line whatever the IPv4 metrics say. AnyDesk
+  uses IPv4 (`Using IPv4:` in `ad_svc.trace`), so the switch is enough for it.
+  To move everything, disable IPv6 on the mobile adapter.
+- Do not leave the Internet uplink as the default route after a pull; the next
+  WAN blip on it takes the remote access down again.
 
 ## Configuration reference
 
